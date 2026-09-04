@@ -1,0 +1,190 @@
+package com.utc.smartapartment.service.impl;
+
+import com.utc.smartapartment.dto.ChangePasswordRequest;
+import com.utc.smartapartment.exception.ResourceNotFoundException;
+import com.utc.smartapartment.dto.UserDTO;
+import com.utc.smartapartment.entity.Roles;
+import com.utc.smartapartment.entity.Users;
+import com.utc.smartapartment.mapper.UserMapper;
+import com.utc.smartapartment.repository.RoleRepository;
+import com.utc.smartapartment.repository.UserRepository;
+import com.utc.smartapartment.service.iUserService;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import org.apache.coyote.BadRequestException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Optional;
+
+@Service
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE , makeFinal = true)
+public class UserServiceImpl implements iUserService {
+
+    UserRepository userRepository;
+    RoleRepository roleRepository;
+    PasswordEncoder passwordEncoder;
+    UserMapper userMapper;
+    EmailService emailService;
+
+    @Override
+
+    public List<UserDTO> findAll() {
+        List<Users> users = userRepository.findAll();
+
+        return users.stream()
+                .map(userMapper::toDto)
+                .toList();
+    }
+
+    @Override
+    public UserDTO add(UserDTO dto) throws BadRequestException {
+
+        if (userRepository.existsByUsername(dto.getUsername())) {
+            throw new BadRequestException(
+                    "Username đã tồn tại: " + dto.getUsername()
+            );
+        }
+
+//        if (userRepository.existsByEmail(dto.getEmail())) {
+//            throw new BadRequestException(
+//                    "Email đã tồn tại: " + dto.getEmail()
+//            );
+//        }
+
+        Roles role = roleRepository.findById(dto.getRoleId())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Không tìm thấy role: " + dto.getRoleId()
+                        )
+                );
+
+        try {
+
+            Users user = userMapper.toEntity(dto);
+            if (user == null) {
+                throw new BadRequestException(
+                        "Không thể tạo user"
+                );
+            }
+            String rawPwd = dto.getPassword();
+            user.setRole(role);
+            user.setPassword(
+                    passwordEncoder.encode(dto.getPassword())
+            );
+
+            Users savedUser = userRepository.save(user);
+
+            emailService.sendAccountCreatedEmail(dto.getEmail(), dto.getUsername(),rawPwd,dto.getFullName());
+
+            return userMapper.toDto(savedUser);
+
+        } catch (DataIntegrityViolationException e) {
+
+            throw new BadRequestException(
+                    "Dữ liệu user không hợp lệ hoặc đã tồn tại"
+            );
+
+        } catch (Exception e) {
+            throw new RuntimeException(
+                    "Tạo user thất bại"
+            );
+        }
+
+
+
+    }
+
+    @Override
+    public UserDTO findById(Long id) {
+        return userMapper.toDto(userRepository.findById(id).orElseThrow(
+                ()-> new ResourceNotFoundException("Not Found User Id : " + id))
+        );
+    }
+
+    @Override
+    public Optional<Users> findByUsername(String username) {
+        return userRepository.findByUsername(username);
+    }
+
+    @Override
+    public Users save(Users user) {
+        return userRepository.save(user);
+    }
+
+    @Override
+    public Boolean deleteById(Long id) {
+        if(userRepository.existsById(id)){
+            userRepository.deleteById(id);
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public UserDTO update(Long id, UserDTO userUpdate) {
+
+        Users users = userRepository.findById(id).orElseThrow(
+                ()-> new ResourceNotFoundException("Not Found User Id : " + id));
+
+        if (userUpdate.getPassword() != null
+                && !userUpdate.getPassword().isBlank()) {
+
+            users.setPassword(
+                    passwordEncoder.encode(
+                            userUpdate.getPassword()
+                    )
+            );
+        }
+
+        userMapper.updateToUserEntity(users,userUpdate);
+        return userMapper.toDto(userRepository.save(users));
+
+    }
+
+    @Override
+    public void updatePwd(String username, ChangePasswordRequest pwd) {
+        Users user = userRepository.findByUsername(username).orElseThrow(
+                ()-> new ResourceNotFoundException("Not Found User : " + username));
+
+        Boolean matches = passwordEncoder.matches(pwd.getOldPassword(),user.getPassword());
+
+        if (!matches) {
+            throw new IllegalArgumentException(
+                    "Mật khẩu cũ không chính xác"
+            );
+        }
+        if (pwd.getOldPassword() == null ||
+                pwd.getNewPassword() == null) {
+            throw new IllegalArgumentException(
+                    "Mật khẩu cũ và mật khẩu mới không được để trống"
+            );
+        }
+        if (pwd.getOldPassword().equals(pwd.getNewPassword())) {
+
+            throw new IllegalArgumentException(
+                    "Mật khẩu mới phải khác mật khẩu cũ"
+            );
+        }
+
+        user.setPassword( passwordEncoder.encode(
+                pwd.getNewPassword()
+        ));
+        userRepository.save(user);
+
+    }
+
+    @Override
+    public String findRole(UserDTO user) {
+        roleRepository.findById(user.getRoleId());
+        Optional<Roles> roles = roleRepository.findById(user.getRoleId());
+        String name = roles
+                .map(Roles::getName)
+                .orElse(null);
+        return name;
+    }
+}

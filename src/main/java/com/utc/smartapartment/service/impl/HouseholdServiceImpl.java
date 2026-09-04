@@ -1,0 +1,139 @@
+package com.utc.smartapartment.service.impl;
+
+import com.utc.smartapartment.dto.HouseholdDTO;
+import com.utc.smartapartment.entity.Apartment;
+import com.utc.smartapartment.entity.Household;
+import com.utc.smartapartment.entity.HouseholdMember;
+import com.utc.smartapartment.entity.Resident;
+import com.utc.smartapartment.exception.ResourceNotFoundException;
+import com.utc.smartapartment.mapper.HouseholdMapper;
+import com.utc.smartapartment.repository.ApartmentRepository;
+import com.utc.smartapartment.repository.HouseholdMemberRepository;
+import com.utc.smartapartment.repository.HouseholdRepository;
+import com.utc.smartapartment.repository.ResidentRepository;
+import com.utc.smartapartment.service.iHouseholdMemberService;
+import com.utc.smartapartment.service.iHouseholdService;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Optional;
+
+@Service
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE , makeFinal = true)
+public class HouseholdServiceImpl implements iHouseholdService {
+    HouseholdRepository householdRepository;
+    HouseholdMapper householdMapper;
+    ApartmentRepository apartmentRepository;
+    ResidentRepository residentRepository;
+    iHouseholdMemberService householdMemberService;
+
+
+    @Override
+    public List<Household> findAll() {
+        return householdRepository.findAll();
+    }
+
+    @Override
+    public Optional<Household> findById(Long id) {
+        return householdRepository.findById(id);
+    }
+
+    @Override
+    public Optional<Household> findByApartmentId(Long apartmentId) {
+        return householdRepository.findByApartmentId(apartmentId);
+    }
+
+    @Override
+    public HouseholdDTO addResidentToHousehold(Long apartmentId ,Resident residentId) {
+
+        Apartment apartment = apartmentRepository.findById(apartmentId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Không tìm thấy căn hộ: " + apartmentId
+                        )
+                );
+
+
+        Resident resident = residentRepository.findById(residentId.getId())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Không tìm thấy cư dân: " + residentId
+                        )
+                );
+        Optional<Household> household =
+                householdRepository.findByApartmentId(apartmentId);
+
+
+        if (household.isEmpty()) {
+
+            Household householdSave = new Household();
+
+            householdSave.setApartment(apartment);
+            householdSave.setHeadResident(resident);
+            householdSave.setNumberOfMembers(1);
+            householdSave.setStatus("ACTIVE");
+
+            Household savedHousehold =
+                    householdRepository.save(householdSave);
+
+            householdMemberService.createHouseHoldMember(
+                    savedHousehold.getId(),
+                    resident,
+                    "OWNER",
+                    true
+            );
+
+            return householdMapper.toDto(savedHousehold);
+        }
+
+        Household existingHousehold = household.get();
+
+        householdMemberService.createHouseHoldMember(
+                existingHousehold.getId(),
+                resident,
+                "MEMBER",
+                false
+        );
+        existingHousehold.setNumberOfMembers(
+                existingHousehold.getNumberOfMembers() + 1
+        );
+
+        householdRepository.save(existingHousehold);
+
+        return householdMapper.toDto(existingHousehold);
+    }
+
+    @Override
+    public void deleteById(Long id) {
+        householdRepository.deleteById(id);
+    }
+
+    @Override
+    public Integer checkNumberOfMembers(Long householdId) {
+        Household household = householdRepository.findById(householdId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Không tìm thấy hộ : " + householdId
+                        )
+                );;
+        return household.getNumberOfMembers();
+    }
+
+    @Override
+    public Household findByHeadResidenId(Long residentId) {
+        Household household = householdRepository
+                .findByHeadResidentId(residentId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Không tìm thấy household của cư dân id : " + residentId
+                        )
+                );
+
+        return household;
+    }
+}

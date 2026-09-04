@@ -1,0 +1,57 @@
+package com.utc.smartapartment.controller;
+
+
+import com.utc.smartapartment.dto.BuildingDTO;
+import com.utc.smartapartment.dto.FloorDTO;
+import com.utc.smartapartment.dto.FloorRequestDTO;
+import com.utc.smartapartment.service.iFloorService;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import org.apache.coyote.BadRequestException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Optional;
+
+@RestController
+@RequestMapping("/v1/floor")
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE,makeFinal = true)
+public class FloorController {
+
+    iFloorService floorService;
+
+    @PostMapping("/addone")
+    public ResponseEntity<FloorDTO> addOne(@RequestBody FloorDTO dto){
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(floorService.save(dto));
+    }
+    @PostMapping("/addmany")
+    public ResponseEntity<List<FloorDTO>> addMany(@RequestBody FloorRequestDTO dto){
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(floorService.saveMany(dto));
+    }
+
+    @GetMapping("/getAll")
+    public ResponseEntity<List<FloorDTO>> getAllBuilding() {
+        return ResponseEntity
+                .status(HttpStatus.FOUND)
+                .body(floorService.findAll());
+    }
+
+    @GetMapping("/getOne/{id}")
+    public ResponseEntity<Optional<FloorDTO>> getOneBuilding(@PathVariable("id") long id) {
+        return ResponseEntity
+                .status(HttpStatus.FOUND)
+                .body(floorService.findById(id));
+    }
+
+    // chưa có sửa xóa
+}

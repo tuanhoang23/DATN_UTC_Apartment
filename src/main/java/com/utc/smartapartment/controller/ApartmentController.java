@@ -1,0 +1,65 @@
+package com.utc.smartapartment.controller;
+
+
+import com.utc.smartapartment.Enum.ApartmentStatus;
+import com.utc.smartapartment.dto.ApartmentDTO;
+import com.utc.smartapartment.dto.BuildingDTO;
+import com.utc.smartapartment.dto.UserDTO;
+import com.utc.smartapartment.service.iApartmentService;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import org.apache.coyote.BadRequestException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Optional;
+
+@RestController
+@RequestMapping("/v1/apartment")
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE,makeFinal = true)
+public class ApartmentController {
+
+    iApartmentService apartmentService;
+
+    @PostMapping("/add")
+    public ResponseEntity<ApartmentDTO> add(@RequestBody ApartmentDTO dto) throws BadRequestException {
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(apartmentService.save(dto));
+    }
+
+    @GetMapping("/getAll")
+    public ResponseEntity<List<ApartmentDTO>> getAllBuilding() {
+        return ResponseEntity
+                .status(HttpStatus.FOUND)
+                .body(apartmentService.findAll());
+    }
+
+    @GetMapping("/getOne/{id}")
+    public ResponseEntity<Optional<ApartmentDTO>> getOneBuilding(@PathVariable("id") long id) {
+        return ResponseEntity
+                .status(HttpStatus.FOUND)
+                .body(apartmentService.findById(id));
+    }
+
+    @PutMapping("/update/{id}")
+    public ResponseEntity<ApartmentDTO> updateUser(@PathVariable("id") Long id , @RequestBody ApartmentDTO apartmentDTO){
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(apartmentService.update(id,apartmentDTO));
+    }
+
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<ApartmentDTO> status(@PathVariable("id") Long id , @RequestBody ApartmentStatus status){
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(apartmentService.updateStatus(id,status));
+    }
+    
+
+
+}
