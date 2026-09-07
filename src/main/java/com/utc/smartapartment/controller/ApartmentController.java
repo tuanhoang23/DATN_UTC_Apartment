@@ -59,7 +59,13 @@ public class ApartmentController {
                 .status(HttpStatus.OK)
                 .body(apartmentService.updateStatus(id,status));
     }
-    
+
+    @PostMapping("/addowner")
+    public ResponseEntity<ApartmentDTO> addowner(@RequestBody ApartmentDTO dto) throws BadRequestException {
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(apartmentService.save(dto));
+    }
 
 
 }
