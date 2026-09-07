@@ -16,4 +16,5 @@ public interface iHouseholdService {
     void deleteById(Long id);
     Integer checkNumberOfMembers (Long householdId);
     Household findByHeadResidenId(Long residentId);
+    void reduceMember (Long id);
 }

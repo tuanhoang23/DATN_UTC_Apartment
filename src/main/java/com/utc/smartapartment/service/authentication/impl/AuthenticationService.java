@@ -1,6 +1,7 @@
 package com.utc.smartapartment.service.authentication.impl;
 
 import com.nimbusds.jose.JOSEException;
+import com.utc.smartapartment.Enum.UserStatus;
 import com.utc.smartapartment.exception.InvalidCredentialsException;
 import com.utc.smartapartment.exception.ResourceNotFoundException;
 import com.utc.smartapartment.dto.auth.AuthenticationRequestDTO;
@@ -15,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -40,13 +42,18 @@ public class AuthenticationService implements iAuthenticationService {
         var user = userRepository.findByUsername(auth.getUsername()).orElseThrow(
                 ()-> new ResourceNotFoundException("Not Found User : " + auth.getUsername()));
 
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw new BadCredentialsException("Tài khoản đã bị vô hiệu hóa!");
+        }
         boolean authenticated = passwordEncoder.matches(
                 auth.getPassword(),
                 user.getPassword()
         );
 
+
+
         if (!authenticated) {
-            throw new InvalidCredentialsException("Username or password incorect!");
+            throw new InvalidCredentialsException("Sai username hoặc password");
         }
 
         var token = jwtService.generateToken(auth.getUsername(),user.getRole().getName());

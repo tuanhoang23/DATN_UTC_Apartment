@@ -2,16 +2,14 @@ package com.utc.smartapartment.service.impl;
 
 import com.utc.smartapartment.Enum.ApartmentStatus;
 import com.utc.smartapartment.Enum.ResidentStatus;
+import com.utc.smartapartment.Enum.UserStatus;
 import com.utc.smartapartment.dto.ResidentDTO;
 import com.utc.smartapartment.dto.UserDTO;
 import com.utc.smartapartment.entity.*;
 import com.utc.smartapartment.exception.ResourceNotFoundException;
 import com.utc.smartapartment.mapper.ResidentMapper;
 import com.utc.smartapartment.mapper.UserMapper;
-import com.utc.smartapartment.repository.ApartmentRepository;
-import com.utc.smartapartment.repository.HouseholdRepository;
-import com.utc.smartapartment.repository.ResidentRepository;
-import com.utc.smartapartment.repository.UserRepository;
+import com.utc.smartapartment.repository.*;
 import com.utc.smartapartment.service.iHouseholdMemberService;
 import com.utc.smartapartment.service.iHouseholdService;
 import com.utc.smartapartment.service.iResidentService;
@@ -35,11 +33,13 @@ public class ResidentServiceImpl implements iResidentService {
     ResidentRepository residentRepository;
     ResidentMapper residentMapper;
     UserRepository userRepository;
+    HouseholdRepository householdRepository;
     iUserService userService;
     UserMapper userMapper;
     ApartmentRepository apartmentRepository;
     iHouseholdService houseHoldService;
     iHouseholdMemberService householdMemberService;
+    HouseholdMemberRepository householdMemberRepository;
 
     @Override
     public List<ResidentDTO> findAll() {
@@ -136,30 +136,77 @@ public class ResidentServiceImpl implements iResidentService {
     }
 
     @Override
+    @Transactional
     public ResidentDTO deleteById(Long id) {
+
         Resident resident = residentRepository.findById(id)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Không tìm thấy cư dân: " + id
                         )
                 );
+
         HouseholdMember householdMember =
                 householdMemberService.findByResidentId(resident.getId());
 
-        Long householdId = householdMember.getHousehold().getId();
+        if (householdMember != null) {
 
-        householdMemberService.deleteById(householdMember.getId());
+            Household household = householdMember.getHousehold();
+            Long householdId = household.getId();
 
 
-        int quantityOfMember =
-                houseHoldService.checkNumberOfMembers(householdId);
+            if (Boolean.TRUE.equals(householdMember.getIsHead())) {
 
-        if (quantityOfMember == 0) {
-            houseHoldService.deleteById(householdId);
+                List<HouseholdMember> members =
+                        householdMemberService.findByHouseholdId(householdId);
+
+
+                HouseholdMember newHeadMember = members.stream()
+                        .filter(member ->
+                                !member.getResident().getId()
+                                        .equals(resident.getId())
+                        )
+                        .findFirst()
+                        .orElse(null);
+
+                if (newHeadMember != null) {
+
+                    household.setHeadResident(
+                            newHeadMember.getResident()
+                    );
+
+                    newHeadMember.setIsHead(true);
+
+                    householdRepository.save(household);
+                    householdMemberRepository.save(newHeadMember);
+                }
+            }
+
+            householdMemberService.deleteById(
+                    householdMember.getId()
+            );
+
+
+            int quantityOfMember =
+                    houseHoldService.checkNumberOfMembers(householdId);
+
+            if (quantityOfMember == 0) {
+                houseHoldService.deleteById(householdId);
+            }
         }
+
+        Users user = resident.getUser();
+
+        if (user != null) {
+            user.setStatus(UserStatus.INACTIVE);
+            userRepository.save(user);
+        }
+
 
         resident.setStatus(ResidentStatus.INACTIVE);
         resident.setMoveOutDate(LocalDate.now());
+
+        houseHoldService.reduceMember(householdMember.getHousehold().getId());
 
         residentRepository.save(resident);
 
@@ -200,7 +247,6 @@ public class ResidentServiceImpl implements iResidentService {
 
         return residentMapper.toDto(residentUpdate);
     }
-
 
     @Override
     @Transactional

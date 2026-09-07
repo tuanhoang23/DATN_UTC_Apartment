@@ -1,5 +1,6 @@
 package com.utc.smartapartment.service.impl;
 
+import com.utc.smartapartment.Enum.ApartmentStatus;
 import com.utc.smartapartment.dto.HouseholdDTO;
 import com.utc.smartapartment.entity.Apartment;
 import com.utc.smartapartment.entity.Household;
@@ -11,6 +12,7 @@ import com.utc.smartapartment.repository.ApartmentRepository;
 import com.utc.smartapartment.repository.HouseholdMemberRepository;
 import com.utc.smartapartment.repository.HouseholdRepository;
 import com.utc.smartapartment.repository.ResidentRepository;
+import com.utc.smartapartment.service.iApartmentService;
 import com.utc.smartapartment.service.iHouseholdMemberService;
 import com.utc.smartapartment.service.iHouseholdService;
 import lombok.AccessLevel;
@@ -29,6 +31,7 @@ public class HouseholdServiceImpl implements iHouseholdService {
     HouseholdRepository householdRepository;
     HouseholdMapper householdMapper;
     ApartmentRepository apartmentRepository;
+    iApartmentService apartmentService;
     ResidentRepository residentRepository;
     iHouseholdMemberService householdMemberService;
 
@@ -110,7 +113,12 @@ public class HouseholdServiceImpl implements iHouseholdService {
 
     @Override
     public void deleteById(Long id) {
-        householdRepository.deleteById(id);
+        Household household = householdRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("khong tim thay ho : " + id)
+                );
+
+        householdRepository.deleteById(household.getId());
     }
 
     @Override
@@ -120,7 +128,7 @@ public class HouseholdServiceImpl implements iHouseholdService {
                         new ResourceNotFoundException(
                                 "Không tìm thấy hộ : " + householdId
                         )
-                );;
+                );
         return household.getNumberOfMembers();
     }
 
@@ -135,5 +143,19 @@ public class HouseholdServiceImpl implements iHouseholdService {
                 );
 
         return household;
+    }
+
+    @Override
+    public void reduceMember(Long id) {
+        Household household = householdRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Không tìm thấy hộ : " + id
+                        )
+                );
+        household.setNumberOfMembers(
+                household.getNumberOfMembers() - 1
+        );
+        householdRepository.save(household);
     }
 }
