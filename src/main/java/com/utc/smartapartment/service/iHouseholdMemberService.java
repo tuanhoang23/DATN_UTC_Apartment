@@ -2,6 +2,7 @@ package com.utc.smartapartment.service;
 
 import com.utc.smartapartment.Enum.ResidentStatus;
 import com.utc.smartapartment.dto.HouseholdMemberDTO;
+import com.utc.smartapartment.entity.Household;
 import com.utc.smartapartment.entity.HouseholdMember;
 import com.utc.smartapartment.entity.Resident;
 
@@ -16,4 +17,5 @@ public interface iHouseholdMemberService {
     Optional<HouseholdMember> findByHouseholdIdAndResidentId(Long householdId, Long residentId);
     HouseholdMemberDTO createHouseHoldMember(Long houseHoldId, Resident residentId, String relationship , boolean isHead);
     void deleteById(Long id);
+    void changeHeadResident(Household household);
 }

@@ -51,20 +51,20 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<String> InvalidCredentialsException(
-            InvalidCredentialsException ex){
+            InvalidCredentialsException e){
 
         return ResponseEntity
                 .status(HttpStatus.UNAUTHORIZED)
-                .body(ex.getMessage());
+                .body(e.getMessage());
     }
 
     @ExceptionHandler(UserException.class)
     public ResponseEntity<String> UserException(
-            InvalidCredentialsException ex){
+            InvalidCredentialsException e){
 
         return ResponseEntity
                 .status(HttpStatus.UNAUTHORIZED)
-                .body(ex.getMessage());
+                .body(e.getMessage());
     }
 
     @ExceptionHandler(BadCredentialsException.class)
@@ -73,6 +73,18 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity
                 .status(HttpStatus.UNAUTHORIZED)
+                .body(
+                        Map.of(
+                                "message", e.getMessage()
+                        )
+                );
+    }
+    @ExceptionHandler(BadRequestException.class)
+    public ResponseEntity<?> handleBadRequestException(
+            BadRequestException e) {
+
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
                 .body(
                         Map.of(
                                 "message", e.getMessage()

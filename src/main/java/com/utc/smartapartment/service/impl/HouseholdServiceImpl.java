@@ -2,10 +2,7 @@ package com.utc.smartapartment.service.impl;
 
 import com.utc.smartapartment.Enum.ApartmentStatus;
 import com.utc.smartapartment.dto.HouseholdDTO;
-import com.utc.smartapartment.entity.Apartment;
-import com.utc.smartapartment.entity.Household;
-import com.utc.smartapartment.entity.HouseholdMember;
-import com.utc.smartapartment.entity.Resident;
+import com.utc.smartapartment.entity.*;
 import com.utc.smartapartment.exception.ResourceNotFoundException;
 import com.utc.smartapartment.mapper.HouseholdMapper;
 import com.utc.smartapartment.repository.ApartmentRepository;
@@ -157,5 +154,26 @@ public class HouseholdServiceImpl implements iHouseholdService {
                 household.getNumberOfMembers() - 1
         );
         householdRepository.save(household);
+    }
+
+    @Override
+    public void changeHeadApartment(ApartmentOwner owner) {
+
+        Resident newHeadResident = owner.getResident();
+        Apartment apartment = owner.getApartment();
+
+        Household household =
+                householdRepository
+                        .findByApartmentId(apartment.getId())
+                        .orElseThrow(() ->
+                                new ResourceNotFoundException(
+                                        "Không tìm thấy hộ gia đình"
+                                )
+                        );
+
+        household.setHeadResident(newHeadResident);
+
+        householdMemberService.changeHeadResident(household);
+
     }
 }

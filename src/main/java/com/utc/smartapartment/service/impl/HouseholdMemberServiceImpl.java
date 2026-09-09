@@ -8,6 +8,7 @@ import com.utc.smartapartment.exception.ResourceNotFoundException;
 import com.utc.smartapartment.mapper.HouseholdMemberMapper;
 import com.utc.smartapartment.repository.HouseholdMemberRepository;
 import com.utc.smartapartment.repository.HouseholdRepository;
+import com.utc.smartapartment.repository.ResidentRepository;
 import com.utc.smartapartment.service.iHouseholdMemberService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,7 @@ public class HouseholdMemberServiceImpl implements iHouseholdMemberService {
     HouseholdMemberRepository repository;
     HouseholdMemberMapper householdMemberMapper;
     HouseholdRepository householdRepository;
+    ResidentRepository residentRepository;
 
     @Override
     public List<HouseholdMember> findAll() {
@@ -76,5 +78,43 @@ public class HouseholdMemberServiceImpl implements iHouseholdMemberService {
     @Override
     public void deleteById(Long id) {
         repository.deleteById(id);
+    }
+
+    @Override
+    public void changeHeadResident(Household household) {
+        List<HouseholdMember> members =
+                repository
+                        .findByHouseholdId(household.getId());
+
+        HouseholdMember newHeadMember = members.stream()
+                .filter(member ->
+                        member.getResident().getId()
+                                .equals(household.getHeadResident().getId())
+                )
+                .findFirst()
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Resident không tồn tại trong hộ gia đình"
+                        )
+                );
+
+        HouseholdMember currentHeadMember = members.stream()
+                .filter(member -> Boolean.TRUE.equals(member.getIsHead()))
+                .findFirst()
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Hộ gia đình chưa có chủ hộ"
+                        )
+                );
+
+        if (currentHeadMember.getId()
+                .equals(newHeadMember.getId())) {
+            return;
+        }
+
+
+        currentHeadMember.setIsHead(false);
+        newHeadMember.setIsHead(true);
+
     }
 }

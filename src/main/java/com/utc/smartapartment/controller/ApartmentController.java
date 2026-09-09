@@ -77,12 +77,12 @@ public class ApartmentController {
 
     @PutMapping("/change-owner")
     public ResponseEntity<ApiResponse<ApartmentOwnerDTO>> changeOwner(@RequestBody ChangeOwnerDTO dto) throws BadRequestException {
-        return ResponseEntity
-                .status(HttpStatus.OK)
-                .body(new ApiResponse<>(
-                        "đổi chủ sở hữu căn hộ thành công",
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        "Đổi chủ sở hữu căn hộ thành công",
                         apartmentOwnerService.changeOwner(dto)
-                ));
+                )
+        );
     }
 
 
