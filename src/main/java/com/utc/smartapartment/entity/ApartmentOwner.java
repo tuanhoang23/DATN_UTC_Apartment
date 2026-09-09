@@ -1,5 +1,6 @@
 package com.utc.smartapartment.entity;
 
+import com.utc.smartapartment.Enum.UseStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -34,8 +35,9 @@ public class ApartmentOwner {
     @Column(name = "end_date")
     LocalDate endDate;
 
-    @Column(length = 20, columnDefinition = "varchar(20) default 'ACTIVE'")
-    String status = "ACTIVE";
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    UseStatus status = UseStatus.ACTIVE;
 
     @Column(name = "created_at")
     LocalDateTime createdAt;

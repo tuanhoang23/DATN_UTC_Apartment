@@ -1,10 +1,14 @@
 package com.utc.smartapartment.controller;
 
 
+import com.utc.smartapartment.ApiResponse.ApiResponse;
 import com.utc.smartapartment.Enum.ApartmentStatus;
 import com.utc.smartapartment.dto.ApartmentDTO;
+import com.utc.smartapartment.dto.ApartmentOwnerDTO;
 import com.utc.smartapartment.dto.BuildingDTO;
 import com.utc.smartapartment.dto.UserDTO;
+import com.utc.smartapartment.dto.request.ChangeOwnerDTO;
+import com.utc.smartapartment.service.iApartmentOwnerService;
 import com.utc.smartapartment.service.iApartmentService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +28,7 @@ import java.util.Optional;
 public class ApartmentController {
 
     iApartmentService apartmentService;
+    iApartmentOwnerService apartmentOwnerService;
 
     @PostMapping("/add")
     public ResponseEntity<ApartmentDTO> add(@RequestBody ApartmentDTO dto) throws BadRequestException {
@@ -60,11 +65,24 @@ public class ApartmentController {
                 .body(apartmentService.updateStatus(id,status));
     }
 
-    @PostMapping("/addowner")
-    public ResponseEntity<ApartmentDTO> addowner(@RequestBody ApartmentDTO dto) throws BadRequestException {
+    @PostMapping("/addowner/{id}")
+    public ResponseEntity<ApiResponse<ApartmentOwnerDTO>> addowner(@RequestBody ApartmentOwnerDTO dto,@PathVariable("id") Long id ) throws BadRequestException {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(apartmentService.save(dto));
+                .body(new ApiResponse<>(
+                        "thêm chủ sở hữu căn hộ thành công",
+                        apartmentOwnerService.addOwnerToApartment(dto,id)
+                ));
+    }
+
+    @PutMapping("/change-owner")
+    public ResponseEntity<ApiResponse<ApartmentOwnerDTO>> changeOwner(@RequestBody ChangeOwnerDTO dto) throws BadRequestException {
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(new ApiResponse<>(
+                        "đổi chủ sở hữu căn hộ thành công",
+                        apartmentOwnerService.changeOwner(dto)
+                ));
     }
 
 
