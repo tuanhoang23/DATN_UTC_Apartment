@@ -5,15 +5,13 @@ import com.utc.smartapartment.Enum.ResidentStatus;
 import com.utc.smartapartment.Enum.UserStatus;
 import com.utc.smartapartment.dto.ResidentDTO;
 import com.utc.smartapartment.dto.UserDTO;
+import com.utc.smartapartment.dto.request.AddOwnerDTO;
 import com.utc.smartapartment.entity.*;
 import com.utc.smartapartment.exception.ResourceNotFoundException;
 import com.utc.smartapartment.mapper.ResidentMapper;
 import com.utc.smartapartment.mapper.UserMapper;
 import com.utc.smartapartment.repository.*;
-import com.utc.smartapartment.service.iHouseholdMemberService;
-import com.utc.smartapartment.service.iHouseholdService;
-import com.utc.smartapartment.service.iResidentService;
-import com.utc.smartapartment.service.iUserService;
+import com.utc.smartapartment.service.*;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +38,7 @@ public class ResidentServiceImpl implements iResidentService {
     iHouseholdService houseHoldService;
     iHouseholdMemberService householdMemberService;
     HouseholdMemberRepository householdMemberRepository;
+    iApartmentOwnerService apartmentOwnerService;
 
     @Override
     public List<ResidentDTO> findAll() {
@@ -83,56 +82,16 @@ public class ResidentServiceImpl implements iResidentService {
         if(resident == null){
             throw new IllegalArgumentException("không được để trống thông tin cư dân");
         }
+
         Resident residentSave = residentMapper.toEntity(resident);
 
-        if(resident.getUserId() != null){
-            Users user = userRepository.findById(resident.getUserId()).orElseThrow(
-                    () ->
-                            new ResourceNotFoundException(
-                                    "Không tìm thấy tài khoản: " + resident.getUserId()
-                            )
-            );
-            residentSave.setUser(user);
-        }else {
-
-            UserDTO userDto = new UserDTO();
-            userDto.setEmail(resident.getEmail());
-            userDto.setFullName(resident.getFullName());
-            userDto.setPassword("123456");
-            userDto.setPhone(resident.getPhone());
-            userDto.setRoleId(Long.valueOf(3));
-            userDto.setUsername(resident.getEmail());
-
-            UserDTO userCreated = userService.add(userDto);
-
-            Users user = userRepository.findByUsername(userCreated.getUsername())
-                    .orElseThrow(() ->
-                            new ResourceNotFoundException(
-                                    "Không tìm thấy user vừa tạo"
-                            )
-                    );
-
-            residentSave.setUser(user);
-
-        }
-
-        Apartment apartment = apartmentRepository.findById(resident.getApartmentId()).orElseThrow(
-                () ->
-                        new ResourceNotFoundException(
-                                "Không tìm thấy căn hộ: " + resident.getApartmentId()
-                        )
-        );
-
-        apartment.setStatus(ApartmentStatus.OCCUPIED);
-        residentSave.setApartment(apartment);
+        residentSave.setStatus(ResidentStatus.ACTIVE);
         residentSave.setMoveInDate(LocalDate.now());
-        resident.setStatus(ResidentStatus.ACTIVE);
-
 
         Resident savedResident =
                 residentRepository.save(residentSave);
 
-                return residentMapper.toDto(savedResident);
+        return residentMapper.toDto(savedResident);
     }
 
     @Override
@@ -250,7 +209,7 @@ public class ResidentServiceImpl implements iResidentService {
 
     @Override
     @Transactional
-    public ResidentDTO save(Long apartmentId, ResidentDTO residentDto) throws BadRequestException {
+    public ResidentDTO addToApartment(Long apartmentId, ResidentDTO residentDto) throws BadRequestException {
         Apartment apartment = apartmentRepository
                 .findById(apartmentId)
                 .orElseThrow(
@@ -258,16 +217,27 @@ public class ResidentServiceImpl implements iResidentService {
                                 "Không tìm thấy căn hộ: " + apartmentId
                         )
                 );
+
+        Resident resident = residentRepository.findById(residentDto.getId())
+                .orElseThrow(
+                () -> new ResourceNotFoundException(
+                        "Không tìm thấy cư dân: " + residentDto.getId()
+                )
+        );
+
+
+
         if (residentDto == null) {
             throw new IllegalArgumentException(
                     "Thông tin cư dân không được để trống"
             );
         }
-        Resident resident = residentMapper.toEntity(residentDto);
-        if (residentDto.getUserId() != null) {
+
+
+        if (resident.getUser() != null) {
 
             Users user = userRepository
-                    .findById(residentDto.getUserId())
+                    .findById(resident.getUser().getId())
                     .orElseThrow(
                             () -> new ResourceNotFoundException(
                                     "Không tìm thấy tài khoản: "
@@ -275,10 +245,7 @@ public class ResidentServiceImpl implements iResidentService {
                             )
                     );
 
-            resident.setUser(user);
-
         } else {
-
             UserDTO userDto = new UserDTO();
 
             userDto.setUsername(residentDto.getEmail());
@@ -304,5 +271,18 @@ public class ResidentServiceImpl implements iResidentService {
         houseHoldService.addResidentToHousehold(apartmentId,savedResident);
 
         return residentMapper.toDto(savedResident);
+    }
+
+    @Override
+    public void changeStatus(Long residentId) {
+        Resident resident = residentRepository.findById(residentId)  .orElseThrow(
+                () -> new ResourceNotFoundException(
+                        "Không tìm thấy cư dân: " + residentId
+                )
+        );
+
+        resident.setStatus(ResidentStatus.ACTIVE);
+
+        residentRepository.save(resident);
     }
 }

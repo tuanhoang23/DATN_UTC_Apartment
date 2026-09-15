@@ -17,5 +17,4 @@ public class ChangeOwnerDTO {
 
     Long newResidentId;
 
-    LocalDate changeDate;
 }

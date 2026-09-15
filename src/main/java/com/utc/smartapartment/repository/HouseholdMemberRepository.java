@@ -10,5 +10,5 @@ public interface HouseholdMemberRepository extends JpaRepository<HouseholdMember
     HouseholdMember findByResidentId(Long residentId);
     Optional<HouseholdMember> findByHouseholdIdAndResidentId(Long householdId, Long residentId);
     boolean existsByHouseholdId(Long household_id);
-
+    void deleteByHouseholdId(Long id);
 }

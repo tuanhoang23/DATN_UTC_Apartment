@@ -1,6 +1,7 @@
 package com.utc.smartapartment.service.impl;
 
 import com.utc.smartapartment.Enum.ApartmentStatus;
+import com.utc.smartapartment.Enum.UseStatus;
 import com.utc.smartapartment.dto.HouseholdDTO;
 import com.utc.smartapartment.entity.*;
 import com.utc.smartapartment.exception.ResourceNotFoundException;
@@ -18,6 +19,7 @@ import lombok.experimental.FieldDefaults;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,6 +33,8 @@ public class HouseholdServiceImpl implements iHouseholdService {
     iApartmentService apartmentService;
     ResidentRepository residentRepository;
     iHouseholdMemberService householdMemberService;
+    HouseholdMemberRepository householdMemberRepository;
+
 
 
     @Override
@@ -175,5 +179,27 @@ public class HouseholdServiceImpl implements iHouseholdService {
 
         householdMemberService.changeHeadResident(household);
 
+    }
+
+    @Override
+    public void changeHouseholdWhenNewOwnerOutside(Apartment apartment, Resident newResident) {
+        Household oldHousehold = householdRepository
+                .findByApartmentId(apartment.getId())
+                .orElse(null);
+
+        if (oldHousehold != null) {
+
+            householdMemberService
+                    .deleteByHouseholdId(oldHousehold.getId());
+
+            householdRepository.delete(oldHousehold);
+        }
+
+        newResident.setApartment(apartment);
+        residentRepository.save(newResident);
+
+        Household savedHousehold = householdMapper.toEntity(addResidentToHousehold(apartment.getId(),newResident));
+
+        householdMemberService.createHouseHoldMember(savedHousehold.getId(),newResident,"OWNER",true);
     }
 }

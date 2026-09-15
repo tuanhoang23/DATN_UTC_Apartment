@@ -114,7 +114,22 @@ public class HouseholdMemberServiceImpl implements iHouseholdMemberService {
 
 
         currentHeadMember.setIsHead(false);
+        currentHeadMember.setRelationship("MEMBER");
         newHeadMember.setIsHead(true);
+        newHeadMember.setRelationship("OWNER");
 
+    }
+
+    @Override
+    public void deleteByHouseholdId(Long id) {
+        HouseholdMember householdMember = repository.findById(id)
+                .orElseThrow(() ->
+                new ResourceNotFoundException(
+                        "không tìm thấy household member : " + id
+                )
+        );
+
+        repository
+                .deleteByHouseholdId(householdMember.getId());
     }
 }

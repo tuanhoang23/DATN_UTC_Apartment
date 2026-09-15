@@ -18,4 +18,5 @@ public interface iHouseholdMemberService {
     HouseholdMemberDTO createHouseHoldMember(Long houseHoldId, Resident residentId, String relationship , boolean isHead);
     void deleteById(Long id);
     void changeHeadResident(Household household);
+    void deleteByHouseholdId(Long id);
 }

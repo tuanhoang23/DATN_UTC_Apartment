@@ -1,5 +1,6 @@
 package com.utc.smartapartment.service;
 
+import com.utc.smartapartment.Enum.ResidentStatus;
 import com.utc.smartapartment.dto.ResidentDTO;
 import com.utc.smartapartment.entity.Resident;
 import org.apache.coyote.BadRequestException;
@@ -18,5 +19,6 @@ public interface iResidentService {
     ResidentDTO save(ResidentDTO resident) throws BadRequestException;
     ResidentDTO deleteById(Long id);
     ResidentDTO updateResident(Long id , ResidentDTO residentDTO);
-    ResidentDTO save(Long apartmentId , ResidentDTO residentDTO) throws BadRequestException;
+    ResidentDTO addToApartment(Long apartmentId , ResidentDTO residentDTO) throws BadRequestException;
+    void changeStatus(Long residentId);
 }

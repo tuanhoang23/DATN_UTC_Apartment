@@ -7,6 +7,7 @@ import com.utc.smartapartment.dto.ApartmentDTO;
 import com.utc.smartapartment.dto.ApartmentOwnerDTO;
 import com.utc.smartapartment.dto.BuildingDTO;
 import com.utc.smartapartment.dto.UserDTO;
+import com.utc.smartapartment.dto.request.AddOwnerDTO;
 import com.utc.smartapartment.dto.request.ChangeOwnerDTO;
 import com.utc.smartapartment.service.iApartmentOwnerService;
 import com.utc.smartapartment.service.iApartmentService;
@@ -66,12 +67,12 @@ public class ApartmentController {
     }
 
     @PostMapping("/addowner/{id}")
-    public ResponseEntity<ApiResponse<ApartmentOwnerDTO>> addowner(@RequestBody ApartmentOwnerDTO dto,@PathVariable("id") Long id ) throws BadRequestException {
+    public ResponseEntity<ApiResponse<ApartmentOwnerDTO>> addowner(@RequestBody AddOwnerDTO resident, @PathVariable("id") Long apartnemtId ) throws BadRequestException {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(new ApiResponse<>(
                         "thêm chủ sở hữu căn hộ thành công",
-                        apartmentOwnerService.addOwnerToApartment(dto,id)
+                        apartmentOwnerService.addOwnerToApartment(resident,apartnemtId)
                 ));
     }
 
@@ -84,6 +85,8 @@ public class ApartmentController {
                 )
         );
     }
+
+
 
 
 }

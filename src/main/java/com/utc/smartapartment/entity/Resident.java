@@ -27,7 +27,7 @@ public class Resident {
     private Users user;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "apartment_id", nullable = true)
+    @JoinColumn(name = "apartment_id")
     private Apartment apartment;
 
     @Column(name = "citizen_id", unique = true, length = 20 , nullable = false)

@@ -1,6 +1,7 @@
 package com.utc.smartapartment.controller;
 
 
+import com.utc.smartapartment.ApiResponse.ApiResponse;
 import com.utc.smartapartment.dto.ApartmentDTO;
 import com.utc.smartapartment.dto.ResidentDTO;
 import com.utc.smartapartment.entity.Resident;
@@ -32,12 +33,24 @@ public class ResidentController {
                 .status(HttpStatus.CREATED)
                 .body(residentService.save(resident));
     }
+
+    @PutMapping("/status/{id}")
+    public ResponseEntity<ApiResponse<String>> changeStatus(@PathVariable Long id) {
+        residentService.changeStatus(id);
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        "đổi status thành công",
+                        null
+                )
+        );
+    }
+
     //them cu dan vao can ho
     @PostMapping("/apartments/{apartmentId}")
-    public ResponseEntity<ResidentDTO> addResident(@PathVariable Long apartmentId, @RequestBody ResidentDTO resident) throws BadRequestException {
+    public ResponseEntity<ResidentDTO> addResidentToApartment(@PathVariable Long apartmentId, @RequestBody ResidentDTO resident) throws BadRequestException {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(residentService.save(apartmentId, resident));
+                .body(residentService.addToApartment(apartmentId, resident));
     }
 
 

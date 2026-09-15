@@ -2,6 +2,7 @@ package com.utc.smartapartment.service.impl;
 
 import com.utc.smartapartment.Enum.UseStatus;
 import com.utc.smartapartment.dto.ApartmentOwnerDTO;
+import com.utc.smartapartment.dto.request.AddOwnerDTO;
 import com.utc.smartapartment.dto.request.ChangeOwnerDTO;
 import com.utc.smartapartment.entity.Apartment;
 import com.utc.smartapartment.entity.ApartmentOwner;
@@ -60,18 +61,20 @@ public class ApartmentOwnerServiceImpl implements iApartmentOwnerService {
     }
 
     @Override
-    public ApartmentOwnerDTO addOwnerToApartment(ApartmentOwnerDTO dto, Long id) {
+    public ApartmentOwnerDTO addOwnerToApartment(AddOwnerDTO dto, Long apartmentId) {
         Resident resident = residentRepository.findById(dto.getResidentId())
                 .orElseThrow(
                         () -> new ResourceNotFoundException("khong tim thay cu dan")
                 );
-        Apartment apartment = apartmentRepository.findById(id)
+        Apartment apartment = apartmentRepository.findById(apartmentId)
                 .orElseThrow(
                         () -> new ResourceNotFoundException("khong tim thay can ho")
                 );
 
-        ApartmentOwner apartmentOwner = apartmentOwnerMapper.toEntity(dto);
+        ApartmentOwner apartmentOwner = new ApartmentOwner();
 
+        apartmentOwner.setApartment(apartment);
+        apartmentOwner.setResident(resident);
         apartmentOwner.setCreatedAt(LocalDateTime.now());
         apartmentOwner.setStartDate(LocalDate.now());
         apartmentOwner.setResident(resident);
@@ -109,39 +112,24 @@ public class ApartmentOwnerServiceImpl implements iApartmentOwnerService {
                                 "Không tìm thấy cư dân: " + dto.getNewResidentId()
                         )
                 );
+
         if (currentOwner.getResident().getId()
                 .equals(newResident.getId())) {
             throw new BadRequestException("cư dân này đang làm chủ căn hộ");
         }
-        Household household = householdRepository
-                .findByApartmentId(apartment.getId())
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Căn hộ chưa có hộ gia đình"
-                        )
-                );
 
-        householdMemberRepository
-                .findByHouseholdId(household.getId())
-                .stream()
-                .filter(member ->
-                        member.getResident().getId()
-                                .equals(newResident.getId())
-                )
-                .findFirst()
-                .orElseThrow(() ->
-                        new BadRequestException(
-                                "Cư dân mới không thuộc hộ gia đình của căn hộ"
-                        )
-                );
+        boolean isResidentInApartment =
+                newResident.getApartment() != null
+                        && newResident.getApartment().getId()
+                        .equals(apartment.getId());
 
-        currentOwner.setEndDate(dto.getChangeDate());
+        currentOwner.setEndDate(LocalDate.now());
         currentOwner.setStatus(UseStatus.INACTIVE);
 
         ApartmentOwner newOwner = new ApartmentOwner();
         newOwner.setApartment(apartment);
         newOwner.setResident(newResident);
-        newOwner.setStartDate(dto.getChangeDate());
+        newOwner.setStartDate(LocalDate.now());
         newOwner.setEndDate(null);
         newOwner.setStatus(UseStatus.ACTIVE);
         newOwner.setCreatedAt(LocalDateTime.now());
@@ -149,8 +137,12 @@ public class ApartmentOwnerServiceImpl implements iApartmentOwnerService {
         ApartmentOwner savedOwner =
                 apartmentOwnerRepository.save(newOwner);
 
-        householdService.changeHeadApartment(savedOwner);
 
+        if(isResidentInApartment){
+            householdService.changeHeadApartment(savedOwner);
+        }else {
+            householdService.changeHouseholdWhenNewOwnerOutside(savedOwner.getApartment(),savedOwner.getResident());
+        }
 
         return apartmentOwnerMapper.toDto(savedOwner);
 
