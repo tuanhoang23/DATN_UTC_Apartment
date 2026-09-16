@@ -270,6 +270,11 @@ public class ResidentServiceImpl implements iResidentService {
 
         houseHoldService.addResidentToHousehold(apartmentId,savedResident);
 
+        AddOwnerDTO addOwnerDTO = new AddOwnerDTO();
+        addOwnerDTO.setResidentId(savedResident.getId());
+
+        apartmentOwnerService.addOwnerToApartment(addOwnerDTO,apartment.getId());
+
         return residentMapper.toDto(savedResident);
     }
 

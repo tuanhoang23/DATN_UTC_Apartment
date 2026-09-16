@@ -91,4 +91,17 @@ public class GlobalExceptionHandler {
                         )
                 );
     }
+
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<?> BusinessException(
+            BusinessException e) {
+
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(
+                        Map.of(
+                                "message", e.getMessage()
+                        )
+                );
+    }
 }

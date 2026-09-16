@@ -13,4 +13,7 @@ public interface ElectricityRecordRepository extends JpaRepository<ElectricityRe
 
     // Find all electricity records for an apartment
     java.util.List<ElectricityRecord> findByApartmentId(Long apartmentId);
+
+    Optional<ElectricityRecord> findTopByApartmentIdAndReadingMonthBeforeOrderByReadingMonthDesc(Long apartmentId, LocalDate readingMonth);
+    boolean existsByApartmentIdAndReadingMonth(Long apartmentId, LocalDate readingMonth);
 }

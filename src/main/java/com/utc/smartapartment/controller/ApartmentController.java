@@ -39,21 +39,21 @@ public class ApartmentController {
     }
 
     @GetMapping("/getAll")
-    public ResponseEntity<List<ApartmentDTO>> getAllBuilding() {
+    public ResponseEntity<List<ApartmentDTO>> getAllApartment() {
         return ResponseEntity
                 .status(HttpStatus.FOUND)
                 .body(apartmentService.findAll());
     }
 
     @GetMapping("/getOne/{id}")
-    public ResponseEntity<Optional<ApartmentDTO>> getOneBuilding(@PathVariable("id") long id) {
+    public ResponseEntity<Optional<ApartmentDTO>> getOneApartment(@PathVariable("id") long id) {
         return ResponseEntity
                 .status(HttpStatus.FOUND)
                 .body(apartmentService.findById(id));
     }
 
     @PutMapping("/update/{id}")
-    public ResponseEntity<ApartmentDTO> updateUser(@PathVariable("id") Long id , @RequestBody ApartmentDTO apartmentDTO){
+    public ResponseEntity<ApartmentDTO> update(@PathVariable("id") Long id , @RequestBody ApartmentDTO apartmentDTO){
         return ResponseEntity
                 .status(HttpStatus.OK)
                 .body(apartmentService.update(id,apartmentDTO));

@@ -69,6 +69,7 @@ public class ApartmentServiceImpl implements iApartmentService {
 
         apartmentSave.setFloor(floor);
 
+
         apartmentSave = apartmentRepository.save(apartmentSave);
 
         return apartmentMapper.toDto(apartmentSave);

@@ -1,28 +1,49 @@
 package com.utc.smartapartment.service.impl;
 
+import com.utc.smartapartment.Enum.ApartmentStatus;
+import com.utc.smartapartment.dto.ElectricityRecordDTO;
+import com.utc.smartapartment.entity.Apartment;
 import com.utc.smartapartment.entity.ElectricityRecord;
+import com.utc.smartapartment.exception.BadRequestException;
+import com.utc.smartapartment.exception.BusinessException;
+import com.utc.smartapartment.mapper.ElectricityMapper;
+import com.utc.smartapartment.repository.ApartmentRepository;
 import com.utc.smartapartment.repository.ElectricityRecordRepository;
 import com.utc.smartapartment.service.iElectricityRecordService;
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE , makeFinal = true)
 public class ElectricityRecordServiceImpl implements iElectricityRecordService {
-    private final ElectricityRecordRepository repository;
+    ElectricityRecordRepository repository;
+    ElectricityMapper electricityMapper;
+    ApartmentRepository apartmentRepository;
 
     @Override
-    public List<ElectricityRecord> findAll() {
-        return repository.findAll();
+    public List<ElectricityRecordDTO> findAll() {
+
+        List<ElectricityRecord> recordList = repository.findAll();
+
+        return recordList.stream()
+                .map(electricityMapper::toDto)
+                .toList();
     }
 
     @Override
-    public Optional<ElectricityRecord> findById(Long id) {
-        return repository.findById(id);
+    public ElectricityRecordDTO findById(Long id) {
+        ElectricityRecord record = repository.findById(id) .orElseThrow(
+                () -> new BadRequestException("Không tìm thấy bản ghi điện"));
+
+        return electricityMapper.toDto(record);
     }
 
     @Override
@@ -31,13 +52,105 @@ public class ElectricityRecordServiceImpl implements iElectricityRecordService {
     }
 
     @Override
-    public List<ElectricityRecord> findByApartmentId(Long apartmentId) {
-        return repository.findByApartmentId(apartmentId);
+    public List<ElectricityRecordDTO> findByApartmentId(Long apartmentId) {
+
+        List<ElectricityRecord> recordList = repository.findByApartmentId(apartmentId);
+
+        return recordList.stream()
+                .map(electricityMapper::toDto)
+                .toList();
     }
 
     @Override
-    public ElectricityRecord save(ElectricityRecord record) {
-        return repository.save(record);
+    public ElectricityRecordDTO save(ElectricityRecordDTO record) {
+        Apartment apartment = apartmentRepository
+                .findById(record.getApartmentId())
+                .orElseThrow(
+                        () -> new BusinessException(
+                                "Không tìm thấy căn hộ"
+                        )
+                );
+
+        if(apartment.getStatus().equals(ApartmentStatus.AVAILABLE)){
+            throw new BusinessException(
+                    "căn hộ chưa có người ở "
+            );
+        }
+
+
+        boolean exists = repository
+                .existsByApartmentIdAndReadingMonth(
+                        record.getApartmentId(),
+                        record.getReadingMonth()
+                );
+
+        if (exists) {
+            throw new BusinessException(
+                    "Căn hộ đã có bản ghi điện trong tháng này"
+            );
+        }
+
+        // 2. Kiểm tra chỉ số hiện tại
+        if (record.getCurrentReading() == null) {
+            throw new BusinessException(
+                    "Chỉ số điện hiện tại không được để trống"
+            );
+        }
+
+        // 3. Kiểm tra đơn giá
+        if (record.getUnitPrice() == null ||
+                record.getUnitPrice().compareTo(BigDecimal.ZERO) < 0) {
+
+            throw new BusinessException(
+                    "Đơn giá điện không hợp lệ"
+            );
+        }
+
+        // 4. Tìm bản ghi điện gần nhất của căn hộ
+        Optional<ElectricityRecord> previousRecord =
+                repository
+                        .findTopByApartmentIdAndReadingMonthBeforeOrderByReadingMonthDesc(
+                                record.getApartmentId(),
+                                record.getReadingMonth()
+                        );
+
+
+        // 5. Nếu có bản ghi trước thì lấy currentReading
+        //  Nếu chưa có thì previousReading = 0
+        BigDecimal previousReading = previousRecord
+                .map(ElectricityRecord::getCurrentReading)
+                .orElse(BigDecimal.ZERO);
+
+        // 6. Kiểm tra chỉ số mới
+        if (record.getCurrentReading()
+                .compareTo(previousReading) < 0) {
+
+            throw new BusinessException(
+                    "Chỉ số điện mới không được nhỏ hơn chỉ số điện cũ"
+            );
+        }
+
+        // 7. Tính số điện tiêu thụ
+        BigDecimal consumption = record.getCurrentReading().subtract(previousReading);
+
+
+        BigDecimal totalAmount = consumption.multiply(record.getUnitPrice());
+
+
+        ElectricityRecord electricityRecord =
+                electricityMapper.toEntity(record);
+
+
+        electricityRecord.setApartment(apartment);
+        electricityRecord.setPreviousReading(previousReading);
+        electricityRecord.setConsumption(consumption);
+        electricityRecord.setTotalAmount(totalAmount);
+
+
+        ElectricityRecord recordSave =
+                repository.save(electricityRecord);
+
+        return electricityMapper.toDto(recordSave);
     }
 
     @Override
