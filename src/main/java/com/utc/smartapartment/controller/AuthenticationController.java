@@ -29,20 +29,15 @@ public class AuthenticationController {
     iJwtService jwtService;
 
     @PostMapping("/login")
-    AuthenticationResponseDTO authen(@RequestBody AuthenticationRequestDTO request ){
+    AuthenticationResponseDTO login(@RequestBody AuthenticationRequestDTO request ){
         return authenticationService.authentication(request);
     }
 
     @PostMapping("/verify")
-    VerifyResponseDTO authen(@RequestBody VerifyTokenDTO token ) throws JOSEException, ParseException {
+    VerifyResponseDTO verify(@RequestBody VerifyTokenDTO token ) throws JOSEException, ParseException {
         return jwtService.verifyToken(token);
     }
-//    @PostMapping("/logout")
-//    void logout(@RequestBody LogoutRequestDTO token) throws ParseException, JOSEException {
-//        authenticationService.logout(token);
-//
-//
-//    }
+
     @PostMapping("/logout")
     ResponseEntity<String> logout(@RequestBody LogoutRequestDTO token) throws ParseException, JOSEException {
         authenticationService.logout(token);

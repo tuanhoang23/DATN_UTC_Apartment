@@ -1,21 +1,22 @@
 package com.utc.smartapartment.dto;
 
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
+import lombok.experimental.FieldDefaults;
 
 
-@Getter
-@Setter
+@Data
+@Builder
 @NoArgsConstructor
+@AllArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE)
 public class UserDTO {
 
-    private Long id;
-    private String username;
-    private String password;
-    private String email;
-    private String phone;
-    private String fullName;
-    private Long roleId;
-    private String status = "ACTIVE";
+     Long id;
+     String username;
+     String password;
+     String email;
+     String phone;
+     String fullName;
+     Long roleId;
+     String status = "ACTIVE";
 }

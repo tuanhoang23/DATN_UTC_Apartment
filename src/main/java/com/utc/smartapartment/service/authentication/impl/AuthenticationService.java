@@ -40,7 +40,7 @@ public class AuthenticationService implements iAuthenticationService {
     @Override
     public AuthenticationResponseDTO authentication(AuthenticationRequestDTO auth) {
         var user = userRepository.findByUsername(auth.getUsername()).orElseThrow(
-                ()-> new ResourceNotFoundException("Not Found User : " + auth.getUsername()));
+                ()-> new ResourceNotFoundException("Không tìm thấy tài khoản : " + auth.getUsername()));
 
         if (user.getStatus() != UserStatus.ACTIVE) {
             throw new BadCredentialsException("Tài khoản đã bị vô hiệu hóa!");

@@ -14,6 +14,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -47,8 +48,21 @@ public class ElectricityRecordServiceImpl implements iElectricityRecordService {
     }
 
     @Override
-    public Optional<ElectricityRecord> findByApartmentIdAndReadingMonth(Long apartmentId, LocalDate readingMonth) {
-        return repository.findByApartmentIdAndReadingMonth(apartmentId, readingMonth);
+    public ElectricityRecordDTO findByApartmentIdAndReadingMonth(Long apartmentId, LocalDate readingMonth) {
+
+        ElectricityRecord record =
+                repository
+                        .findByApartmentIdAndReadingMonth(
+                                apartmentId,
+                                readingMonth
+                        )
+                        .orElseThrow(
+                                () -> new BadRequestException(
+                                        "Không tìm thấy bản ghi điện"
+                                )
+                        );
+
+        return electricityMapper.toDto(record);
     }
 
     @Override
@@ -61,6 +75,7 @@ public class ElectricityRecordServiceImpl implements iElectricityRecordService {
                 .toList();
     }
 
+    @Transactional
     @Override
     public ElectricityRecordDTO save(ElectricityRecordDTO record) {
         Apartment apartment = apartmentRepository
@@ -136,7 +151,6 @@ public class ElectricityRecordServiceImpl implements iElectricityRecordService {
 
         BigDecimal totalAmount = consumption.multiply(record.getUnitPrice());
 
-
         ElectricityRecord electricityRecord =
                 electricityMapper.toEntity(record);
 
@@ -157,4 +171,16 @@ public class ElectricityRecordServiceImpl implements iElectricityRecordService {
     public void deleteById(Long id) {
         repository.deleteById(id);
     }
+
+    @Override
+    public List<ElectricityRecordDTO> findByReadingMonth(LocalDate readingMonth) {
+        List<ElectricityRecord> records =
+                repository.findByReadingMonth(readingMonth);
+
+        return records.stream()
+                .map(electricityMapper::toDto)
+                .toList();
+    }
+
+
 }
