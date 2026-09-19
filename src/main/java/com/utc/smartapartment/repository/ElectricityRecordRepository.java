@@ -11,15 +11,16 @@ import java.util.Optional;
 @Repository
 public interface ElectricityRecordRepository extends JpaRepository<ElectricityRecord, Long> {
     Optional<ElectricityRecord> findByApartmentIdAndReadingMonth(Long apartmentId, LocalDate readingMonth);
-
-    // Find all electricity records for an apartment
+    Optional<ElectricityRecord> findByApartmentIdAndReadingMonthBetween(
+            Long apartmentId,
+            LocalDate startDate,
+            LocalDate endDate
+    );
     java.util.List<ElectricityRecord> findByApartmentId(Long apartmentId);
 
     Optional<ElectricityRecord> findTopByApartmentIdAndReadingMonthBeforeOrderByReadingMonthDesc(Long apartmentId, LocalDate readingMonth);
     boolean existsByApartmentIdAndReadingMonth(Long apartmentId, LocalDate readingMonth);
 
     List<ElectricityRecord> findByReadingMonth(LocalDate readingMonth);
-
-
     ElectricityRecord findOneByReadingMonth(LocalDate readingMonth);
 }

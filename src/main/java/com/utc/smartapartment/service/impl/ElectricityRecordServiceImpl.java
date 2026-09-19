@@ -4,6 +4,7 @@ import com.utc.smartapartment.Enum.ApartmentStatus;
 import com.utc.smartapartment.dto.ElectricityRecordDTO;
 import com.utc.smartapartment.entity.Apartment;
 import com.utc.smartapartment.entity.ElectricityRecord;
+import com.utc.smartapartment.entity.WaterRecord;
 import com.utc.smartapartment.exception.BadRequestException;
 import com.utc.smartapartment.exception.BusinessException;
 import com.utc.smartapartment.mapper.ElectricityMapper;
@@ -78,6 +79,44 @@ public class ElectricityRecordServiceImpl implements iElectricityRecordService {
     @Transactional
     @Override
     public ElectricityRecordDTO save(ElectricityRecordDTO record) {
+        // kiểm tra cần bắt chặt hơn không cho nhập chỉ số điện của tháng nhỏ hơn tháng hiện tại
+        // ví dụ đang tháng 10 thì không cho tạo hóa đơn của tháng 9
+
+        Optional<ElectricityRecord> existing =
+                repository
+                        .findByApartmentIdAndReadingMonth(
+                                record.getApartmentId(),
+                                record.getReadingMonth()
+                        );
+
+        if (existing.isPresent()) {
+            throw new BadRequestException(
+                    "Căn hộ đã có chỉ số điện của tháng " + record.getReadingMonth()
+            );
+        }
+        LocalDate currentMonth = record.getReadingMonth();
+        LocalDate previousMonth = currentMonth.minusMonths(1);
+        Optional<ElectricityRecord> previousRecordCheck =
+                repository.findByApartmentIdAndReadingMonth(
+                        record.getApartmentId(),
+                        previousMonth
+                );
+
+        if (previousRecordCheck.isPresent()) {
+
+            BigDecimal previousReading =
+                    previousRecordCheck.get().getCurrentReading();
+
+            if (record.getCurrentReading()
+                    .compareTo(previousReading) <= 0) {
+
+                throw new BusinessException(
+                        "Chỉ số điện mới phải lớn hơn chỉ số điện tháng trước"
+                );
+            }
+        }
+
+
         Apartment apartment = apartmentRepository
                 .findById(record.getApartmentId())
                 .orElseThrow(

@@ -5,9 +5,7 @@ import lombok.experimental.FieldDefaults;
 
 import java.time.LocalDateTime;
 
-/**
- * DTO cho bảng `complaints`.
- */
+
 @Data
 @Builder
 @NoArgsConstructor

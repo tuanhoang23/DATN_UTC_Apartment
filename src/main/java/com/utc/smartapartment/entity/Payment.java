@@ -1,5 +1,6 @@
 package com.utc.smartapartment.entity;
 
+import com.utc.smartapartment.Enum.PaymentStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -7,12 +8,7 @@ import lombok.experimental.FieldDefaults;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/**
- * Entity tương ứng bảng 'payments'.
- * PK: id (BIGINT AUTO_INCREMENT)
- * FK: invoice_id -> invoices(id)
- * Quan hệ JPA: @ManyToOne Invoice (LAZY)
- */
+
 @Entity
 @Table(name = "payments")
 @Getter
@@ -40,8 +36,9 @@ public class Payment {
     @Column(name = "transaction_code", length = 100)
     private String transactionCode;
 
+    @Enumerated(EnumType.STRING)
     @Column(length = 20)
-    private String status = "SUCCESS";
+    private PaymentStatus status ;
 
     @Column(name = "paid_at")
     private LocalDateTime paidAt;

@@ -12,7 +12,11 @@ import java.util.Optional;
 @Repository
 public interface WaterRecordRepository extends JpaRepository<WaterRecord, Long> {
     Optional<WaterRecord> findByApartmentIdAndReadingMonth(Long apartmentId, LocalDate readingMonth);
-
+    Optional<WaterRecord> findByApartmentIdAndReadingMonthBetween(
+            Long apartmentId,
+            LocalDate startDate,
+            LocalDate endDate
+    );
     List<WaterRecord> findByApartmentId(Long apartmentId);
     Optional<WaterRecord> findTopByApartmentIdAndReadingMonthBeforeOrderByReadingMonthDesc(
             Long apartmentId,

@@ -6,12 +6,7 @@ import lombok.experimental.FieldDefaults;
 
 import java.time.LocalDateTime;
 
-/**
- * Entity tương ứng bảng 'notifications'.
- * PK: id (BIGINT AUTO_INCREMENT)
- * FK: created_by -> users(id) (nullable)
- * Quan hệ JPA: @ManyToOne Users (LAZY, nullable)
- */
+
 @Entity
 @Table(name = "notifications")
 @Getter

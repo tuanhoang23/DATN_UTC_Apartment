@@ -1,5 +1,6 @@
 package com.utc.smartapartment.entity;
 
+import com.utc.smartapartment.Enum.InvoiceStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -8,13 +9,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/**
- * Entity tương ứng bảng 'invoices'.
- * PK: id (BIGINT AUTO_INCREMENT)
- * FK: apartment_id -> apartments(id)
- * Unique: invoice_code, (apartment_id, billing_month)
- * Quan hệ JPA: @ManyToOne Apartment (LAZY)
- */
+
 @Entity
 @Table(name = "invoices", uniqueConstraints = {
         @UniqueConstraint(columnNames = {"apartment_id", "billing_month"})
@@ -62,8 +57,9 @@ public class Invoice {
     @Column(name = "due_date")
     private LocalDate dueDate;
 
+    @Enumerated(EnumType.STRING)
     @Column(length = 20)
-    private String status = "UNPAID";
+    private InvoiceStatus status;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;

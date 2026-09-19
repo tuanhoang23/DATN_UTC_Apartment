@@ -1,5 +1,6 @@
 package com.utc.smartapartment.service.impl;
 
+import com.utc.smartapartment.Enum.ApartmentStatus;
 import com.utc.smartapartment.dto.WaterRecordDTO;
 import com.utc.smartapartment.entity.Apartment;
 import com.utc.smartapartment.entity.ElectricityRecord;
@@ -63,6 +64,43 @@ public class WaterRecordServiceImpl implements iWaterRecordService {
     @Transactional
     @Override
     public WaterRecordDTO save(WaterRecordDTO record) {
+        // kiểm tra cần bắt chặt hơn không cho nhập chỉ số điện của tháng nhỏ hơn tháng hiện tại
+        // ví dụ đang tháng 10 thì không cho tạo hóa đơn của tháng 9
+
+        Optional<WaterRecord> existing =
+                waterRecordRepository
+                        .findByApartmentIdAndReadingMonth(
+                                record.getApartmentId(),
+                                record.getReadingMonth()
+                        );
+
+        if (existing.isPresent()) {
+            throw new BadRequestException(
+                    "Căn hộ đã có chỉ số nước của tháng " + record.getReadingMonth()
+            );
+        }
+
+        LocalDate currentMonth = record.getReadingMonth();
+        LocalDate previousMonth = currentMonth.minusMonths(1);
+        Optional<WaterRecord> previousRecordCheck =
+                waterRecordRepository.findByApartmentIdAndReadingMonth(
+                        record.getApartmentId(),
+                        previousMonth
+                );
+
+        if (previousRecordCheck.isPresent()) {
+
+            BigDecimal previousReading =
+                    previousRecordCheck.get().getCurrentReading();
+
+            if (record.getCurrentReading()
+                    .compareTo(previousReading) <= 0) {
+
+                throw new BusinessException(
+                        "Chỉ số nước mới phải lớn hơn chỉ số nước tháng trước"
+                );
+            }
+        }
         // 1. Tìm căn hộ
         Apartment apartment = apartmentRepository
                 .findById(record.getApartmentId())
@@ -71,6 +109,12 @@ public class WaterRecordServiceImpl implements iWaterRecordService {
                                 "Không tìm thấy căn hộ"
                         )
                 );
+
+        if(apartment.getStatus().equals(ApartmentStatus.AVAILABLE)){
+            throw new BusinessException(
+                    "căn hộ chưa có người ở "
+            );
+        }
 
         // 2. Tìm bản ghi nước gần nhất
         Optional<WaterRecord> previousRecord =
@@ -85,7 +129,7 @@ public class WaterRecordServiceImpl implements iWaterRecordService {
                 .map(WaterRecord::getCurrentReading)
                 .orElse(BigDecimal.ZERO);
 
-        // 4. Kiểm tra chỉ số hiện tại
+
         if (record.getCurrentReading() == null) {
             throw new BusinessException(
                     "Chỉ số nước hiện tại không được để trống"

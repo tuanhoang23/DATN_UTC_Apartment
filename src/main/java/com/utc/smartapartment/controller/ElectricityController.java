@@ -78,7 +78,7 @@ public class ElectricityController {
     }
 
     @GetMapping("get-records/by-month/{id}")
-    public ResponseEntity<ApiResponse<ElectricityRecordDTO>> getOneRecordByMonth(@PathVariable Long id,
+    public ResponseEntity<ApiResponse<ElectricityRecordDTO>> getOneRecordByMonthForApartment(@PathVariable Long id,
             @RequestParam LocalDate readingMonth) {
 
         return ResponseEntity.ok(

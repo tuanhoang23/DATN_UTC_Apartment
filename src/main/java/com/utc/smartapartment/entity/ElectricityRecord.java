@@ -60,4 +60,6 @@ public class ElectricityRecord {
     protected void onCreate() {
         createdAt = LocalDateTime.now();
     }
+
+
 }

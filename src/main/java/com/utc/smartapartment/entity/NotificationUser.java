@@ -6,13 +6,7 @@ import lombok.experimental.FieldDefaults;
 
 import java.time.LocalDateTime;
 
-/**
- * Entity tương ứng bảng 'notification_users'.
- * PK: id (BIGINT AUTO_INCREMENT)
- * FK: notification_id -> notifications(id), user_id -> users(id)
- * Unique: (notification_id, user_id)
- * Quan hệ JPA: @ManyToOne Notification (LAZY), @ManyToOne Users (LAZY)
- */
+
 @Entity
 @Table(name = "notification_users", uniqueConstraints = {
         @UniqueConstraint(columnNames = {"notification_id", "user_id"})
