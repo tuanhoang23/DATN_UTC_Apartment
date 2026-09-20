@@ -41,17 +41,17 @@ public class InvoiceController {
     ResponseEntity<ApiResponse<List<InvoiceDTO>>> getRecord() {
         return  ResponseEntity.ok(
                 new ApiResponse<>(
-                        "Lấy toàn bộ hóa đơn nước thành công",
+                        "Lấy toàn bộ hóa đơn thành công",
                         invoiceService.findAll()
 
                 )
         );
     }
-    @GetMapping("/get-records/apartment/{id}")
+    @GetMapping("/get-invoice/apartment/{id}")
     ResponseEntity<ApiResponse<List<InvoiceDTO>>> getApartmentRecord(@PathVariable Long id) {
         return  ResponseEntity.ok(
                 new ApiResponse<>(
-                        "Lấy hóa đơn nước của căn hộ thành công",
+                        "Lấy hóa đơn của căn hộ thành công",
                         invoiceService.findByApartmentId(id)
 
                 )
