@@ -56,7 +56,7 @@ public class AuthenticationService implements iAuthenticationService {
             throw new InvalidCredentialsException("Sai username hoặc password");
         }
 
-        var token = jwtService.generateToken(auth.getUsername(),user.getRole().getName());
+        var token = jwtService.generateToken(auth.getUsername(),user.getRole().getName(),user.getId());
 
         return AuthenticationResponseDTO.builder()
                 .token(token)

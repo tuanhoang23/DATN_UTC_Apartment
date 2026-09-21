@@ -17,5 +17,7 @@ public class NotificationDTO {
     private String targetType;
     private Long targetId;
     private Long createdBy; // user id
+    private Boolean isRead;
+    private LocalDateTime readAt;
     private LocalDateTime createdAt;
 }

@@ -14,7 +14,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.apache.coyote.BadRequestException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -186,5 +189,37 @@ public class UserServiceImpl implements iUserService {
                 .map(Roles::getName)
                 .orElse(null);
         return name;
+    }
+
+    @Override
+    public Users getCurrentUser() {
+        Authentication authentication =
+                SecurityContextHolder
+                        .getContext()
+                        .getAuthentication();
+
+        if (authentication == null || !authentication.isAuthenticated()) {
+
+            throw new com.utc.smartapartment.exception.BadRequestException(
+                    "Người dùng chưa đăng nhập"
+            );
+        }
+
+        Jwt jwt = (Jwt) authentication.getPrincipal();
+
+        Long userId = jwt.getClaim("userId");
+
+        if (userId == null) {
+            throw new com.utc.smartapartment.exception.BadRequestException(
+                    "JWT không chứa userId"
+            );
+        }
+
+        return userRepository.findById(userId)
+                .orElseThrow(() ->
+                        new com.utc.smartapartment.exception.BadRequestException(
+                                "Không tìm thấy người dùng"
+                        )
+                );
     }
 }

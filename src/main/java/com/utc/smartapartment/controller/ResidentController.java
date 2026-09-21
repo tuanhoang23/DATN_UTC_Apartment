@@ -2,6 +2,7 @@ package com.utc.smartapartment.controller;
 
 
 import com.utc.smartapartment.ApiResponse.ApiResponse;
+import com.utc.smartapartment.Enum.ApartmentStatus;
 import com.utc.smartapartment.dto.ApartmentDTO;
 import com.utc.smartapartment.dto.ResidentDTO;
 import com.utc.smartapartment.entity.Resident;

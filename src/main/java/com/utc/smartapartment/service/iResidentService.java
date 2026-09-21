@@ -1,5 +1,6 @@
 package com.utc.smartapartment.service;
 
+import com.utc.smartapartment.Enum.ApartmentStatus;
 import com.utc.smartapartment.Enum.ResidentStatus;
 import com.utc.smartapartment.dto.ResidentDTO;
 import com.utc.smartapartment.entity.Resident;

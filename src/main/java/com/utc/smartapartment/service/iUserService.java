@@ -18,4 +18,6 @@ public interface iUserService {
     UserDTO update(Long id , UserDTO user);
     void updatePwd(String username, ChangePasswordRequest pwd);
     String findRole(UserDTO username);
+    Users getCurrentUser();
+
 }

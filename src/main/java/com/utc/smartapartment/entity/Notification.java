@@ -1,5 +1,7 @@
 package com.utc.smartapartment.entity;
 
+import com.utc.smartapartment.Enum.NotificationType;
+import com.utc.smartapartment.Enum.TagetNotificationType;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -27,11 +29,13 @@ public class Notification {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "notification_type", length = 30)
-    private String notificationType;
+    private NotificationType notificationType;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "target_type", length = 30)
-    private String targetType;
+    private TagetNotificationType targetType;
 
     @Column(name = "target_id")
     private Long targetId;

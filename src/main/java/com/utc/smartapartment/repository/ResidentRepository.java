@@ -1,5 +1,6 @@
 package com.utc.smartapartment.repository;
 
+import com.utc.smartapartment.Enum.ResidentStatus;
 import com.utc.smartapartment.entity.Resident;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -18,4 +19,6 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
     boolean existsByCitizenId(String citizenId);
 
     List<Resident> findByStatus(String status);
+
+    List<Resident> findByApartmentIdAndStatus(Long apartmentId, ResidentStatus residentStatus);
 }

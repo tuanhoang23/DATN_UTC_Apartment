@@ -33,7 +33,7 @@ public class JwtService implements iJwtService {
     @Value("${jwt.key}")
     protected String KEY ;
 
-    public String generateToken(String username,String namerole) {
+    public String generateToken(String username,String namerole,Long id) {
         JWSHeader header = new JWSHeader(JWSAlgorithm.HS256);
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
                 .subject(username)
@@ -41,6 +41,7 @@ public class JwtService implements iJwtService {
                 .issueTime(new Date())
                 .expirationTime(new Date(System.currentTimeMillis() + 1000 * 60 * 60 * 24))
                 .claim("role",namerole)
+                .claim("userId",id)
                 .jwtID(UUID.randomUUID().toString())
                 .build();
 

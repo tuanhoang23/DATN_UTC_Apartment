@@ -2,6 +2,7 @@ package com.utc.smartapartment.service.impl;
 
 import com.utc.smartapartment.Enum.ApartmentStatus;
 import com.utc.smartapartment.Enum.ResidentStatus;
+import com.utc.smartapartment.Enum.UseStatus;
 import com.utc.smartapartment.Enum.UserStatus;
 import com.utc.smartapartment.dto.ResidentDTO;
 import com.utc.smartapartment.dto.UserDTO;
@@ -38,7 +39,7 @@ public class ResidentServiceImpl implements iResidentService {
     iHouseholdService houseHoldService;
     iHouseholdMemberService householdMemberService;
     HouseholdMemberRepository householdMemberRepository;
-    iApartmentOwnerService apartmentOwnerService;
+    ApartmentOwnerRepository apartmentOwnerRepository;
 
     @Override
     public List<ResidentDTO> findAll() {
@@ -90,6 +91,20 @@ public class ResidentServiceImpl implements iResidentService {
 
         Resident savedResident =
                 residentRepository.save(residentSave);
+
+        UserDTO userDto = new UserDTO();
+
+        userDto.setUsername(resident.getEmail());
+        userDto.setEmail(resident.getEmail());
+        userDto.setFullName(resident.getFullName());
+        userDto.setPhone(resident.getPhone());
+        userDto.setPassword("123456");
+        userDto.setRoleId(3L);
+
+        UserDTO createdUser = userService.add(userDto);
+        Users user =userMapper.toEntity(createdUser);
+
+        savedResident.setUser(user);
 
         return residentMapper.toDto(savedResident);
     }
@@ -210,6 +225,13 @@ public class ResidentServiceImpl implements iResidentService {
     @Override
     @Transactional
     public ResidentDTO addToApartment(Long apartmentId, ResidentDTO residentDto) throws BadRequestException {
+
+        Optional<Household> check = householdRepository.findByApartmentId(apartmentId);
+
+        if(check.isPresent()){
+            throw new BadRequestException("căn hộ đã có người ở");
+        }
+
         Apartment apartment = apartmentRepository
                 .findById(apartmentId)
                 .orElseThrow(
@@ -263,8 +285,22 @@ public class ResidentServiceImpl implements iResidentService {
 
         resident.setApartment(apartment);
         resident.setMoveInDate(LocalDate.now());
-        resident.setStatus(ResidentStatus.ACTIVE);
-        apartment.setStatus(ApartmentStatus.OCCUPIED);
+
+        ApartmentOwner owner = apartmentOwnerRepository
+                .findByApartmentIdAndStatus(
+                        apartmentId,
+                        UseStatus.ACTIVE
+                )
+                .orElse(null);
+
+        if (owner != null && owner.getResident().getId().equals(resident.getId())) {
+
+            apartment.setStatus(ApartmentStatus.OWNER_OCCUPIED);
+
+        } else {
+
+            apartment.setStatus(ApartmentStatus.RENTED);
+        }
 
         Resident savedResident = residentRepository.save(resident);
 
@@ -273,7 +309,7 @@ public class ResidentServiceImpl implements iResidentService {
         AddOwnerDTO addOwnerDTO = new AddOwnerDTO();
         addOwnerDTO.setResidentId(savedResident.getId());
 
-        apartmentOwnerService.addOwnerToApartment(addOwnerDTO,apartment.getId());
+//        apartmentOwnerService.addOwnerToApartment(addOwnerDTO,apartment.getId());
 
         return residentMapper.toDto(savedResident);
     }

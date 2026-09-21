@@ -1,5 +1,6 @@
 package com.utc.smartapartment.service.impl;
 
+import com.utc.smartapartment.Enum.ApartmentStatus;
 import com.utc.smartapartment.Enum.UseStatus;
 import com.utc.smartapartment.dto.ApartmentOwnerDTO;
 import com.utc.smartapartment.dto.request.AddOwnerDTO;
@@ -8,6 +9,7 @@ import com.utc.smartapartment.entity.Apartment;
 import com.utc.smartapartment.entity.ApartmentOwner;
 import com.utc.smartapartment.entity.Household;
 import com.utc.smartapartment.entity.Resident;
+import com.utc.smartapartment.exception.BusinessException;
 import com.utc.smartapartment.exception.ResourceNotFoundException;
 import com.utc.smartapartment.mapper.ApartmentOwnerMapper;
 import com.utc.smartapartment.repository.*;
@@ -23,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 
 @Service
@@ -64,13 +67,22 @@ public class ApartmentOwnerServiceImpl implements iApartmentOwnerService {
     public ApartmentOwnerDTO addOwnerToApartment(AddOwnerDTO dto, Long apartmentId) {
         Resident resident = residentRepository.findById(dto.getResidentId())
                 .orElseThrow(
-                        () -> new ResourceNotFoundException("khong tim thay cu dan")
+                        () -> new ResourceNotFoundException("không tìm thấy cư dân")
                 );
         Apartment apartment = apartmentRepository.findById(apartmentId)
                 .orElseThrow(
-                        () -> new ResourceNotFoundException("khong tim thay can ho")
+                        () -> new ResourceNotFoundException("không tìm thấy căn hộ")
                 );
 
+        Optional<ApartmentOwner> existingOwner =
+                apartmentOwnerRepository.findByApartmentIdAndStatus(apartmentId,UseStatus.ACTIVE);
+
+        if (existingOwner.isPresent()) {
+            throw new BusinessException(
+                    "Căn hộ đã có chủ sở hữu"
+            );
+        }
+        
         ApartmentOwner apartmentOwner = new ApartmentOwner();
 
         apartmentOwner.setApartment(apartment);
@@ -79,6 +91,8 @@ public class ApartmentOwnerServiceImpl implements iApartmentOwnerService {
         apartmentOwner.setStartDate(LocalDate.now());
         apartmentOwner.setResident(resident);
         apartmentOwner.setApartment(apartment);
+
+        apartment.setStatus(ApartmentStatus.OWNER_NOT_OCCUPIED);
 
         ApartmentOwner ownerSave = apartmentOwnerRepository.save(apartmentOwner);
 
