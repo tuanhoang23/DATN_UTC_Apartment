@@ -13,7 +13,9 @@ import com.utc.smartapartment.service.iApartmentService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Objects;
@@ -54,6 +56,8 @@ public class ApartmentServiceImpl implements iApartmentService {
         return apartmentRepository.findByStatus(status);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
     @Override
     public ApartmentDTO save(ApartmentDTO apartment) {
         if (apartment == null) {
@@ -75,11 +79,13 @@ public class ApartmentServiceImpl implements iApartmentService {
         return apartmentMapper.toDto(apartmentSave);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     public void deleteById(Long id) {
         apartmentRepository.deleteById(id);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     public ApartmentDTO update(Long id ,ApartmentDTO apartment) {
 

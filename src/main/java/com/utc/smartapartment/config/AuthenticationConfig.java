@@ -5,7 +5,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.AbstractConfiguredSecurityBuilder;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -24,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 @Configuration
 @EnableWebSecurity
 @RequiredArgsConstructor
+@EnableMethodSecurity
 public class AuthenticationConfig {
 
     private final CustomAccessDeniedHandler customAccessDeniedHandler;
@@ -45,9 +48,10 @@ public class AuthenticationConfig {
                         .requestMatchers("/auth/login").permitAll()
                         .requestMatchers("/auth/verify").permitAll()
                         .requestMatchers("/auth/logout").permitAll()
-                        .requestMatchers("/user/**").hasRole("ADMIN")
-                        .anyRequest()
-                        .authenticated()
+//                        .requestMatchers("/user/**").hasRole("ADMIN")
+//                        .requestMatchers("/notification/**").hasAnyRole("ADMIN", "USER")
+//                        .requestMatchers(HttpMethod.GET, "/v1/maintenance/get-all").hasRole("ADMIN")
+                        .anyRequest().authenticated()
 
                 )
                 .exceptionHandling(exception -> exception

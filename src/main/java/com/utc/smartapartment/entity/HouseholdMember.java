@@ -6,13 +6,7 @@ import lombok.experimental.FieldDefaults;
 
 import java.time.LocalDateTime;
 
-/**
- * Entity tương ứng bảng `household_members`.
- * PK: id (BIGINT AUTO_INCREMENT)
- * FK: household_id -> households(id)
- * FK: resident_id -> residents(id)
- * Unique: (household_id, resident_id)
- */
+
 @Entity
 @Table(name = "household_members", uniqueConstraints = {
         @UniqueConstraint(columnNames = {"household_id", "resident_id"})

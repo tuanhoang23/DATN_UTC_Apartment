@@ -39,7 +39,6 @@ public class PaymentServiceImpl implements iPaymentService {
 
     @Override
     public List<Payment> findByInvoiceId(Long invoiceId) {
-        // Assuming a method exists in repository; if not, implement custom query.
         return paymentRepository.findAll().stream()
                 .filter(p -> p.getInvoice() != null && p.getInvoice().getId().equals(invoiceId))
                 .toList();

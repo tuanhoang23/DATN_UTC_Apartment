@@ -19,6 +19,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.apache.coyote.BadRequestException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,7 +43,6 @@ public class ApartmentOwnerServiceImpl implements iApartmentOwnerService {
     HouseholdMemberRepository householdMemberRepository;
 
 
-
     @Override
     public List<ApartmentOwnerDTO> findAll() {
         return List.of();
@@ -63,6 +63,17 @@ public class ApartmentOwnerServiceImpl implements iApartmentOwnerService {
         return List.of();
     }
 
+    @Override
+    public ApartmentOwnerDTO deleteById(Long id) {
+        return null;
+    }
+
+    @Override
+    public ApartmentOwnerDTO update(Long id, ApartmentOwnerDTO dto) {
+        return null;
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     public ApartmentOwnerDTO addOwnerToApartment(AddOwnerDTO dto, Long apartmentId) {
         Resident resident = residentRepository.findById(dto.getResidentId())
@@ -100,6 +111,7 @@ public class ApartmentOwnerServiceImpl implements iApartmentOwnerService {
 
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     @Override
     public ApartmentOwnerDTO changeOwner(ChangeOwnerDTO dto) throws BadRequestException {
@@ -162,13 +174,5 @@ public class ApartmentOwnerServiceImpl implements iApartmentOwnerService {
 
     }
 
-    @Override
-    public ApartmentOwnerDTO deleteById(Long id) {
-        return null;
-    }
 
-    @Override
-    public ApartmentOwnerDTO update(Long id, ApartmentOwnerDTO dto) {
-        return null;
-    }
 }

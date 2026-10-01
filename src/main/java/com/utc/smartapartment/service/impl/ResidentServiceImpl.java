@@ -13,6 +13,7 @@ import com.utc.smartapartment.mapper.ResidentMapper;
 import com.utc.smartapartment.mapper.UserMapper;
 import com.utc.smartapartment.repository.*;
 import com.utc.smartapartment.service.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -76,6 +77,7 @@ public class ResidentServiceImpl implements iResidentService {
         return residentRepository.findByStatus(status);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     @Transactional
     public ResidentDTO save(ResidentDTO resident) throws BadRequestException {
@@ -109,6 +111,7 @@ public class ResidentServiceImpl implements iResidentService {
         return residentMapper.toDto(savedResident);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     @Transactional
     public ResidentDTO deleteById(Long id) {
@@ -187,6 +190,7 @@ public class ResidentServiceImpl implements iResidentService {
         return residentMapper.toDto(resident);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     public ResidentDTO updateResident(Long id, ResidentDTO resident) {
         Resident residentUpdate = residentRepository.findById(id) .orElseThrow(() ->
@@ -222,6 +226,7 @@ public class ResidentServiceImpl implements iResidentService {
         return residentMapper.toDto(residentUpdate);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     @Transactional
     public ResidentDTO addToApartment(Long apartmentId, ResidentDTO residentDto) throws BadRequestException {
@@ -314,6 +319,7 @@ public class ResidentServiceImpl implements iResidentService {
         return residentMapper.toDto(savedResident);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     public void changeStatus(Long residentId) {
         Resident resident = residentRepository.findById(residentId)  .orElseThrow(

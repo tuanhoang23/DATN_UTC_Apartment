@@ -6,12 +6,6 @@ import lombok.experimental.FieldDefaults;
 
 import java.time.LocalDateTime;
 
-/**
- * Entity tương ứng bảng 'visitors'.
- * PK: id (BIGINT AUTO_INCREMENT)
- * FK: không có
- * Quan hệ JPA: không có quan hệ
- */
 @Entity
 @Table(name = "visitors")
 @Getter

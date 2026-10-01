@@ -8,12 +8,6 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
-/**
- * Entity tương ứng bảng 'facilities'.
- * PK: id (BIGINT AUTO_INCREMENT)
- * FK: không có
- * Quan hệ JPA: không có quan hệ
- */
 @Entity
 @Table(name = "facilities")
 @Getter

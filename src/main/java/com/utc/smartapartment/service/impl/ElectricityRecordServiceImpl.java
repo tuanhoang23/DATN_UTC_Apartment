@@ -14,6 +14,7 @@ import com.utc.smartapartment.service.iElectricityRecordService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -76,6 +77,7 @@ public class ElectricityRecordServiceImpl implements iElectricityRecordService {
                 .toList();
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     @Override
     public ElectricityRecordDTO save(ElectricityRecordDTO record) {

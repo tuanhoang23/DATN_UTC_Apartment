@@ -10,14 +10,19 @@ import java.util.Optional;
 
 
 public interface iNotificationService {
-    List<Notification> findAll();
+    List<NotificationDTO> findAll();
     Optional<Notification> findById(Long id);
     List<Notification> findByCreatedBy(Long userId);
     Notification save(Notification notification);
     void deleteById(Long id);
-    void sendToUser(Long userId, String title, String content, NotificationType type, TagetNotificationType targetType, Long targetId);
-    void sendToApartment(Long apartmentId, String title, String content, NotificationType type);
+
     void createNotification(CreateNotificationDTO dto);
+    List<NotificationDTO> getMyNotifications();
+    long countUnread();
+    NotificationDTO markAsRead(Long notificationId);
+    void readAll();
+    NotificationDTO getNotificationDetail(Long notificationId);
+    void sendToUser(Long userId, String title, String content);
 
 
 }

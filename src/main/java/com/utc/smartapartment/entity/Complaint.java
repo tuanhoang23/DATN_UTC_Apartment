@@ -6,12 +6,6 @@ import lombok.experimental.FieldDefaults;
 
 import java.time.LocalDateTime;
 
-/**
- * Entity tương ứng bảng 'complaints'.
- * PK: id (BIGINT AUTO_INCREMENT)
- * FK: resident_id -> residents(id), apartment_id -> apartments(id)
- * Quan hệ JPA: @ManyToOne Resident (LAZY), @ManyToOne Apartment (LAZY)
- */
 @Entity
 @Table(name = "complaints")
 @Getter

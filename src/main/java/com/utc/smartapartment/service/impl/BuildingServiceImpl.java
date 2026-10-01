@@ -9,6 +9,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.apache.coyote.BadRequestException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -57,6 +58,7 @@ public class BuildingServiceImpl implements iBuildingService {
         return false;
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     public BuildingDTO add(BuildingDTO buildingdto) throws BadRequestException {
         if (buildingRepository.existsByBuildingCode(buildingdto.getBuildingCode())) {

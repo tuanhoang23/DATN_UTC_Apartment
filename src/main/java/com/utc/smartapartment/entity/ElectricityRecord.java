@@ -8,13 +8,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/**
- * Entity tương ứng bảng 'electricity_records'.
- * PK: id (BIGINT AUTO_INCREMENT)
- * FK: apartment_id -> apartments(id)
- * Unique: (apartment_id, reading_month)
- * Quan hệ JPA: @ManyToOne Apartment (LAZY)
- */
+
 @Entity
 @Table(name = "electricity_records", uniqueConstraints = {
         @UniqueConstraint(columnNames = {"apartment_id", "reading_month"})

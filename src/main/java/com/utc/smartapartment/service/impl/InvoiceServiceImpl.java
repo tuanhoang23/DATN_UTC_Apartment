@@ -19,6 +19,7 @@ import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
 import org.apache.coyote.BadRequestException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -84,6 +85,50 @@ public class InvoiceServiceImpl implements iInvoiceService {
         return invoiceRepository.findByBillingMonth(billingMonth);
     }
 
+    @Transactional
+    @Override
+    public void deleteById(Long id) {
+        invoiceRepository.deleteById(id);
+    }
+
+    @Override
+    public List<InvoiceDTO> findUnpaidInvoices() {
+        List<InvoiceStatus> statuses = List.of(
+                InvoiceStatus.UNPAID,
+                InvoiceStatus.PARTIALLY_PAID,
+                InvoiceStatus.OVERDUE
+        );
+
+        return invoiceRepository
+                .findByStatusIn(statuses)
+                .stream()
+                .map(invoiceMapper::toDto)
+                .toList();
+    }
+
+    @Override
+    public BigDecimal calculatePaidAmount(Long invoiceId) {
+        List<Payment> payments =
+                paymentRepository.findByInvoiceIdAndStatus(
+                        invoiceId,
+                        PaymentStatus.SUCCESS
+                );
+
+        return payments.stream()
+                .map(Payment::getAmount)
+                .reduce(
+                        BigDecimal.ZERO,
+                        BigDecimal::add
+                );
+    }
+
+    @Override
+    public BigDecimal calculateRemainingAmount(Invoice invoice, BigDecimal paidAmount) {
+        return invoice.getTotalAmount()
+                .subtract(paidAmount);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     public InvoiceDTO save(InvoiceDTO invoice) {
 
@@ -193,49 +238,7 @@ public class InvoiceServiceImpl implements iInvoiceService {
         return invoiceMapper.toDto(savedInvoice);
     }
 
-    @Transactional
-    @Override
-    public void deleteById(Long id) {
-        invoiceRepository.deleteById(id);
-    }
-
-    @Override
-    public List<InvoiceDTO> findUnpaidInvoices() {
-        List<InvoiceStatus> statuses = List.of(
-                InvoiceStatus.UNPAID,
-                InvoiceStatus.PARTIALLY_PAID,
-                InvoiceStatus.OVERDUE
-        );
-
-        return invoiceRepository
-                .findByStatusIn(statuses)
-                .stream()
-                .map(invoiceMapper::toDto)
-                .toList();
-    }
-
-    @Override
-    public BigDecimal calculatePaidAmount(Long invoiceId) {
-        List<Payment> payments =
-                paymentRepository.findByInvoiceIdAndStatus(
-                        invoiceId,
-                        PaymentStatus.SUCCESS
-                );
-
-        return payments.stream()
-                .map(Payment::getAmount)
-                .reduce(
-                        BigDecimal.ZERO,
-                        BigDecimal::add
-                );
-    }
-
-    @Override
-    public BigDecimal calculateRemainingAmount(Invoice invoice, BigDecimal paidAmount) {
-        return invoice.getTotalAmount()
-                .subtract(paidAmount);
-    }
-
+    @PreAuthorize("hasRole('RESIDENT')")
     @Override
     public QrPaymentResponse generatePaymentQR(Long invoiceId) {
 
@@ -325,6 +328,7 @@ public class InvoiceServiceImpl implements iInvoiceService {
         return dto;
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     public PaymentDTO confirmPayment(ConfirmPaymentDTO dto) throws BadRequestException {
 
@@ -406,7 +410,6 @@ public class InvoiceServiceImpl implements iInvoiceService {
 
         return paymentMapper.toDto(payment);
     }
-
 
 
     private String generateInvoiceCode(

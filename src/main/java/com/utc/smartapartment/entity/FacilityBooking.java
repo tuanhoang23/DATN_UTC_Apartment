@@ -8,12 +8,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
-/**
- * Entity tương ứng bảng 'facility_bookings'.
- * PK: id (BIGINT AUTO_INCREMENT)
- * FK: facility_id -> facilities(id), resident_id -> residents(id)
- * Quan hệ JPA: @ManyToOne Facility (LAZY), @ManyToOne Resident (LAZY)
- */
+
 @Entity
 @Table(name = "facility_bookings")
 @Getter

@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.apache.coyote.BadRequestException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -34,8 +35,19 @@ public class UserServiceImpl implements iUserService {
     UserMapper userMapper;
     EmailService emailService;
 
-    @Override
 
+    @Override
+    public Users save(Users user) {
+        return userRepository.save(user);
+    }
+
+    @Override
+    public Optional<Users> findByUsername(String username) {
+        return userRepository.findByUsername(username);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Override
     public List<UserDTO> findAll() {
         List<Users> users = userRepository.findAll();
 
@@ -44,6 +56,7 @@ public class UserServiceImpl implements iUserService {
                 .toList();
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     public UserDTO add(UserDTO dto) throws BadRequestException {
 
@@ -102,6 +115,7 @@ public class UserServiceImpl implements iUserService {
 
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     public UserDTO findById(Long id) {
         return userMapper.toDto(userRepository.findById(id).orElseThrow(
@@ -109,16 +123,7 @@ public class UserServiceImpl implements iUserService {
         );
     }
 
-    @Override
-    public Optional<Users> findByUsername(String username) {
-        return userRepository.findByUsername(username);
-    }
-
-    @Override
-    public Users save(Users user) {
-        return userRepository.save(user);
-    }
-
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     public Boolean deleteById(Long id) {
         if(userRepository.existsById(id)){
@@ -128,6 +133,7 @@ public class UserServiceImpl implements iUserService {
         return false;
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     public UserDTO update(Long id, UserDTO userUpdate) {
 

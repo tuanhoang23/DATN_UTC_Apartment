@@ -16,6 +16,7 @@ import com.utc.smartapartment.service.iHouseholdService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,10 +31,8 @@ public class HouseholdServiceImpl implements iHouseholdService {
     HouseholdRepository householdRepository;
     HouseholdMapper householdMapper;
     ApartmentRepository apartmentRepository;
-    iApartmentService apartmentService;
     ResidentRepository residentRepository;
     iHouseholdMemberService householdMemberService;
-    HouseholdMemberRepository householdMemberRepository;
 
 
 
@@ -52,6 +51,7 @@ public class HouseholdServiceImpl implements iHouseholdService {
         return householdRepository.findByApartmentId(apartmentId);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     public HouseholdDTO addResidentToHousehold(Long apartmentId ,Resident residentId) {
 
@@ -112,6 +112,7 @@ public class HouseholdServiceImpl implements iHouseholdService {
         return householdMapper.toDto(existingHousehold);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     public void deleteById(Long id) {
         Household household = householdRepository.findById(id)
