@@ -5,10 +5,9 @@ import com.utc.smartapartment.ApiResponse.ApiResponse;
 import com.utc.smartapartment.Enum.ApartmentStatus;
 import com.utc.smartapartment.dto.ApartmentDTO;
 import com.utc.smartapartment.dto.ApartmentOwnerDTO;
-import com.utc.smartapartment.dto.BuildingDTO;
-import com.utc.smartapartment.dto.UserDTO;
 import com.utc.smartapartment.dto.request.AddOwnerDTO;
 import com.utc.smartapartment.dto.request.ChangeOwnerDTO;
+import com.utc.smartapartment.repository.ApartmentRepository;
 import com.utc.smartapartment.service.iApartmentOwnerService;
 import com.utc.smartapartment.service.iApartmentService;
 import lombok.AccessLevel;
@@ -18,6 +17,7 @@ import org.apache.coyote.BadRequestException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Optional;
@@ -29,10 +29,17 @@ import java.util.Optional;
 public class ApartmentController {
 
     iApartmentService apartmentService;
+    ApartmentRepository apartmentRepository;
     iApartmentOwnerService apartmentOwnerService;
 
     @PostMapping("/add")
     public ResponseEntity<ApartmentDTO> add(@RequestBody ApartmentDTO dto) throws BadRequestException {
+        if (apartmentRepository.existsByApartmentCode(dto.getApartmentCode())){
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Mã căn hộ đã tồn tại"
+            );
+        }
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(apartmentService.save(dto));
@@ -41,14 +48,14 @@ public class ApartmentController {
     @GetMapping("/getAll")
     public ResponseEntity<List<ApartmentDTO>> getAllApartment() {
         return ResponseEntity
-                .status(HttpStatus.FOUND)
+                .status(HttpStatus.OK)
                 .body(apartmentService.findAll());
     }
 
     @GetMapping("/getOne/{id}")
     public ResponseEntity<Optional<ApartmentDTO>> getOneApartment(@PathVariable("id") long id) {
         return ResponseEntity
-                .status(HttpStatus.FOUND)
+                .status(HttpStatus.OK)
                 .body(apartmentService.findById(id));
     }
 
@@ -87,6 +94,15 @@ public class ApartmentController {
     }
 
 
-
+    @DeleteMapping("/delete/{id}")
+    public ResponseEntity<ApiResponse<String>> delete(@PathVariable("id") Long id) throws BadRequestException {
+        apartmentService.deleteById(id);
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        "Xóa thành công",
+                        null
+                )
+        );
+    }
 
 }

@@ -5,9 +5,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import java.time.LocalDateTime;
 
-/**
- * DTO cho bảng `vehicles`.
- */
 @Getter
 @Setter
 @NoArgsConstructor

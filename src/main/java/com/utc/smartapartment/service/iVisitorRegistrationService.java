@@ -1,5 +1,7 @@
 package com.utc.smartapartment.service;
 
+import com.utc.smartapartment.dto.VisitorDTO;
+import com.utc.smartapartment.dto.VisitorRegistrationDTO;
 import com.utc.smartapartment.entity.VisitorRegistration;
 import java.util.List;
 import java.util.Optional;
@@ -12,4 +14,27 @@ public interface iVisitorRegistrationService {
     List<VisitorRegistration> findByRegisteredBy(Long userId);
     VisitorRegistration save(VisitorRegistration registration);
     void deleteById(Long id);
+
+
+    VisitorRegistrationDTO create(VisitorRegistrationDTO dto);
+
+    List<VisitorRegistrationDTO> getMyRegistrations();
+
+    VisitorRegistrationDTO getDetail(Long id);
+
+    VisitorRegistrationDTO cancel(Long id);
+
+    List<VisitorRegistrationDTO> getAll();
+
+    List<VisitorRegistrationDTO> getToday();
+
+    List<VisitorRegistrationDTO> getByStatus(String status);
+
+    VisitorRegistrationDTO checkIn(Long id);
+
+    VisitorRegistrationDTO checkOut(Long id);
+
+    VisitorRegistrationDTO getByAccessCode(String accessCode);
+
+    List<VisitorDTO> getMyVisitors();
 }

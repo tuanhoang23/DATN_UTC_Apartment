@@ -35,14 +35,14 @@ public class BuildingController {
     @GetMapping("/getAll")
     public ResponseEntity<List<BuildingDTO>> getAllBuilding() {
         return ResponseEntity
-                .status(HttpStatus.FOUND)
+                .status(HttpStatus.OK)
                 .body(buildingService.findAll());
     }
 
     @GetMapping("/getOne/{id}")
     public ResponseEntity<Optional<BuildingDTO>> getOneBuilding(@PathVariable("id") long id) {
         return ResponseEntity
-                .status(HttpStatus.FOUND)
+                .status(HttpStatus.OK)
                 .body(buildingService.findById(id));
     }
 

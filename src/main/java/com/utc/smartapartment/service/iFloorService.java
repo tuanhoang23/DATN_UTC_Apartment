@@ -9,7 +9,7 @@ import java.util.Optional;
 public interface iFloorService {
     List<FloorDTO> findAll();
     Optional<FloorDTO> findById(Long id);
-    List<Floor> findByBuildingId(Long buildingId);
+    List<FloorDTO> findByBuildingId(Long buildingId);
     Optional<Floor> findByBuildingIdAndFloorNumber(Long buildingId, Integer floorNumber);
     FloorDTO save(FloorDTO floor);
     public List<FloorDTO> saveMany(FloorRequestDTO request);

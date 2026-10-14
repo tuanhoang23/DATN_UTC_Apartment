@@ -38,8 +38,11 @@ public class FloorServiceImpl implements iFloorService {
     }
 
     @Override
-    public List<Floor> findByBuildingId(Long buildingId) {
-        return floorRepository.findByBuildingId(buildingId);
+    public List<FloorDTO> findByBuildingId(Long buildingId) {
+        return floorRepository.findByBuildingId(buildingId)
+                .stream()
+                .map(floorMapper::toDto)
+                .toList();
     }
 
     @Override

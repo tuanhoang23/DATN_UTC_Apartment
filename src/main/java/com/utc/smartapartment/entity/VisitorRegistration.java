@@ -1,5 +1,6 @@
 package com.utc.smartapartment.entity;
 
+import com.utc.smartapartment.Enum.VisitorStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -7,12 +8,6 @@ import lombok.experimental.FieldDefaults;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/**
- * Entity tương ứng bảng 'visitor_registrations'.
- * PK: id (BIGINT AUTO_INCREMENT)
- * FK: visitor_id -> visitors(id), apartment_id -> apartments(id), registered_by -> users(id)
- * Quan hệ JPA: @ManyToOne Visitor (LAZY), @ManyToOne Apartment (LAZY), @ManyToOne Users (LAZY)
- */
 @Entity
 @Table(name = "visitor_registrations")
 @Getter
@@ -57,8 +52,9 @@ public class VisitorRegistration {
     @Column(name = "access_code", unique = true, length = 50)
     private String accessCode;
 
+    @Enumerated(EnumType.STRING)
     @Column(length = 20)
-    private String status = "REGISTERED";
+    private VisitorStatus status ;
 
     @Column(length = 255)
     private String note;

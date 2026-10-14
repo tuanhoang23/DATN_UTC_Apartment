@@ -65,7 +65,7 @@ public class ApartmentOwnerServiceImpl implements iApartmentOwnerService {
 
     @Override
     public ApartmentOwnerDTO deleteById(Long id) {
-        return null;
+       return  null;
     }
 
     @Override

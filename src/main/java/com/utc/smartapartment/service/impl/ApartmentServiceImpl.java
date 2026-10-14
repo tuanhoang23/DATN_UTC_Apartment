@@ -32,7 +32,7 @@ public class ApartmentServiceImpl implements iApartmentService {
 
     @Override
     public List<ApartmentDTO> findAll() {
-        return apartmentRepository.findAll().stream().map(apartmentMapper::toDto).toList();
+        return apartmentRepository.findAllCustomApartmentInfo();
     }
 
     @Override
@@ -94,6 +94,9 @@ public class ApartmentServiceImpl implements iApartmentService {
                         new ResourceNotFoundException(
                                 "Không tìm thấy căn hộ: " + id
                         ));
+
+
+
 
         Long currentFloorId = apartmentUpdate.getFloor().getId();
 

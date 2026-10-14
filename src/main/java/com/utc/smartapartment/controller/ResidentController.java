@@ -65,7 +65,7 @@ public class ResidentController {
     @GetMapping("/getAll")
     ResponseEntity<List<ResidentDTO>> getAll() {
         return ResponseEntity
-                .status(HttpStatus.FOUND)
+                .status(HttpStatus.OK)
                 .body(residentService.findAll());
     }
 

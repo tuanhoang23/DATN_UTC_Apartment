@@ -53,5 +53,12 @@ public class FloorController {
                 .body(floorService.findById(id));
     }
 
+    @GetMapping("/floor/by-building/{id}")
+    public ResponseEntity<List<FloorDTO>> getFloorByBuildingId(@PathVariable("id") long id) {
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(floorService.findByBuildingId(id));
+    }
+
     // chưa có sửa xóa
 }
