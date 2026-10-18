@@ -123,17 +123,13 @@ public class HouseholdMemberServiceImpl implements iHouseholdMemberService {
 
     }
 
+    @Transactional
     @PreAuthorize("hasRole('ADMIN')")
     @Override
     public void deleteByHouseholdId(Long id) {
-        HouseholdMember householdMember = repository.findById(id)
-                .orElseThrow(() ->
-                new ResourceNotFoundException(
-                        "không tìm thấy household member : " + id
-                )
-        );
+        List<HouseholdMember> householdMember = repository.findByHouseholdId(id);
 
         repository
-                .deleteByHouseholdId(householdMember.getId());
+                .deleteAll(householdMember);
     }
 }

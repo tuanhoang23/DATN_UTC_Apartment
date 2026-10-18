@@ -1,6 +1,7 @@
 package com.utc.smartapartment.entity;
 
 import com.utc.smartapartment.Enum.ResidentStatus;
+import com.utc.smartapartment.Enum.ResidentType;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -60,6 +61,17 @@ public class Resident {
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "household_id")
+    private Household household;
+
+    @Column(name = "relationship", length = 50)
+    private String relationship;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "residence_type", length = 30, nullable = true)
+    private ResidentType residenceType;
 
     @PrePersist
     protected void onCreate() {

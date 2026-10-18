@@ -14,6 +14,9 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.apache.coyote.BadRequestException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -45,11 +48,33 @@ public class ApartmentController {
                 .body(apartmentService.save(dto));
     }
 
+//    @GetMapping("/getAll")
+//    public ResponseEntity<List<ApartmentDTO>> getAllApartment() {
+//        return ResponseEntity
+//                .status(HttpStatus.OK)
+//                .body(apartmentService.findAll());
+//    }
     @GetMapping("/getAll")
-    public ResponseEntity<List<ApartmentDTO>> getAllApartment() {
-        return ResponseEntity
-                .status(HttpStatus.OK)
-                .body(apartmentService.findAll());
+    public ResponseEntity<Page<ApartmentDTO>> getAllApartment(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Long buildingId,
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size
+    ) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.max(1, Math.min(size, 100));
+
+        Pageable pageable = PageRequest.of(safePage, safeSize);
+
+        return ResponseEntity.ok(
+                apartmentService.findAll(
+                        keyword,
+                        buildingId,
+                        status,
+                        pageable
+                )
+        );
     }
 
     @GetMapping("/getOne/{id}")
@@ -92,6 +117,8 @@ public class ApartmentController {
                 )
         );
     }
+
+
 
 
     @DeleteMapping("/delete/{id}")

@@ -21,6 +21,7 @@ public class ResidentDTO {
     private String gender;
     private String phone;
     private String email;
+    private String apartmentCode;
     private LocalDate moveInDate;
     private LocalDate moveOutDate;
     private ResidentStatus status;

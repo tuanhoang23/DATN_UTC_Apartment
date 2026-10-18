@@ -23,4 +23,5 @@ public class ApartmentDTO {
      String description;
      LocalDateTime createdAt;
      Long id;
+     String ownerName;
 }

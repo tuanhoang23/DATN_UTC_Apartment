@@ -4,11 +4,13 @@ import com.utc.smartapartment.Enum.ApartmentStatus;
 import com.utc.smartapartment.Enum.ResidentStatus;
 import com.utc.smartapartment.Enum.UseStatus;
 import com.utc.smartapartment.Enum.UserStatus;
+import com.utc.smartapartment.dto.HouseholdDTO;
 import com.utc.smartapartment.dto.ResidentDTO;
 import com.utc.smartapartment.dto.UserDTO;
 import com.utc.smartapartment.dto.request.AddOwnerDTO;
 import com.utc.smartapartment.entity.*;
 import com.utc.smartapartment.exception.ResourceNotFoundException;
+import com.utc.smartapartment.mapper.HouseholdMapper;
 import com.utc.smartapartment.mapper.ResidentMapper;
 import com.utc.smartapartment.mapper.UserMapper;
 import com.utc.smartapartment.repository.*;
@@ -41,10 +43,11 @@ public class ResidentServiceImpl implements iResidentService {
     iHouseholdMemberService householdMemberService;
     HouseholdMemberRepository householdMemberRepository;
     ApartmentOwnerRepository apartmentOwnerRepository;
+    private final HouseholdMapper householdMapper;
 
     @Override
     public List<ResidentDTO> findAll() {
-        return residentRepository.findAll().stream().map(residentMapper::toDto).toList();
+        return residentRepository.findAllByStatus().stream().map(residentMapper::toDto).toList();
     }
 
     @Override
@@ -181,6 +184,7 @@ public class ResidentServiceImpl implements iResidentService {
 
 
         resident.setStatus(ResidentStatus.INACTIVE);
+        resident.setApartment(null);
         resident.setMoveOutDate(LocalDate.now());
 
         houseHoldService.reduceMember(householdMember.getHousehold().getId());
@@ -232,10 +236,10 @@ public class ResidentServiceImpl implements iResidentService {
     public ResidentDTO addToApartment(Long apartmentId, ResidentDTO residentDto) throws BadRequestException {
 
         Optional<Household> check = householdRepository.findByApartmentId(apartmentId);
-
-        if(check.isPresent()){
-            throw new BadRequestException("căn hộ đã có người ở");
-        }
+//
+//        if(check.isPresent()){
+//            throw new BadRequestException("căn hộ đã có người ở");
+//        }
 
         Apartment apartment = apartmentRepository
                 .findById(apartmentId)
@@ -291,6 +295,9 @@ public class ResidentServiceImpl implements iResidentService {
         resident.setApartment(apartment);
         resident.setMoveInDate(LocalDate.now());
 
+        Household household = check.orElse(null);
+        resident.setHousehold(household);
+
         ApartmentOwner owner = apartmentOwnerRepository
                 .findByApartmentIdAndStatus(
                         apartmentId,
@@ -298,23 +305,39 @@ public class ResidentServiceImpl implements iResidentService {
                 )
                 .orElse(null);
 
-        if (owner != null && owner.getResident().getId().equals(resident.getId())) {
+        if (owner != null
+                && owner.getResident() != null
+                && owner.getResident().getId().equals(resident.getId())) {
 
+            // Chính chủ sở hữu được thêm vào căn hộ
             apartment.setStatus(ApartmentStatus.OWNER_OCCUPIED);
 
-        } else {
+        } else if (apartment.getStatus() == ApartmentStatus.OWNER_OCCUPIED) {
 
+            // Căn hộ đã có chủ sở hữu đang ở
+            // Thêm thành viên khác thì giữ nguyên trạng thái
+            apartment.setStatus(ApartmentStatus.OWNER_OCCUPIED);
+
+        } else if (owner != null) {
+
+            // Có chủ sở hữu nhưng người được thêm không phải chủ sở hữu
             apartment.setStatus(ApartmentStatus.RENTED);
+
         }
 
         Resident savedResident = residentRepository.save(resident);
 
-        houseHoldService.addResidentToHousehold(apartmentId,savedResident);
 
-        AddOwnerDTO addOwnerDTO = new AddOwnerDTO();
-        addOwnerDTO.setResidentId(savedResident.getId());
+        HouseholdDTO sethousehold = houseHoldService.addResidentToHousehold(apartmentId,savedResident);
+
+        savedResident.setHousehold(householdMapper.toEntity(sethousehold));
+
+//        AddOwnerDTO addOwnerDTO = new AddOwnerDTO();
+//        addOwnerDTO.setResidentId(savedResident.getId());
 
 //        apartmentOwnerService.addOwnerToApartment(addOwnerDTO,apartment.getId());
+
+        // thêm relationship thì thêm vào householdmenber
 
         return residentMapper.toDto(savedResident);
     }
@@ -331,5 +354,13 @@ public class ResidentServiceImpl implements iResidentService {
         resident.setStatus(ResidentStatus.ACTIVE);
 
         residentRepository.save(resident);
+    }
+
+    @Override
+    public List<ResidentDTO> getActiveMembersByApartmentId(Long apartmentId) {
+        return residentRepository.findActiveMembersByApartmentId(apartmentId)
+                .stream()
+                .map(residentMapper::toDto)
+                .toList();
     }
 }

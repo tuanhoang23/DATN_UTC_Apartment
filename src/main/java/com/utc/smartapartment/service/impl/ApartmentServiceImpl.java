@@ -4,7 +4,6 @@ import com.utc.smartapartment.Enum.ApartmentStatus;
 import com.utc.smartapartment.dto.ApartmentDTO;
 import com.utc.smartapartment.entity.Apartment;
 import com.utc.smartapartment.entity.Floor;
-import com.utc.smartapartment.entity.Users;
 import com.utc.smartapartment.exception.ResourceNotFoundException;
 import com.utc.smartapartment.mapper.ApartmentMapper;
 import com.utc.smartapartment.repository.ApartmentRepository;
@@ -13,6 +12,8 @@ import com.utc.smartapartment.service.iApartmentService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,9 +32,25 @@ public class ApartmentServiceImpl implements iApartmentService {
 
 
     @Override
-    public List<ApartmentDTO> findAll() {
-        return apartmentRepository.findAllCustomApartmentInfo();
+    public Page<ApartmentDTO> findAll(
+            String keyword,
+            Long buildingId,
+            String status,
+            Pageable pageable
+    ) {
+        return apartmentRepository
+                .findAllCustomApartmentInfo(
+                        keyword,
+                        buildingId,
+                        status,
+                        pageable
+                )
+                .map(apartmentMapper::toDto);
     }
+//    @Override
+//    public List<ApartmentDTO> findAll() {
+//        return apartmentRepository.findAllCustomApartmentInfo();
+//    }
 
     @Override
     public Optional<ApartmentDTO> findById(Long id) {

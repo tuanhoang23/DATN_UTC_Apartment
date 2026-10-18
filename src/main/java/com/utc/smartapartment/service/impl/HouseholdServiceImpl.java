@@ -6,10 +6,7 @@ import com.utc.smartapartment.dto.HouseholdDTO;
 import com.utc.smartapartment.entity.*;
 import com.utc.smartapartment.exception.ResourceNotFoundException;
 import com.utc.smartapartment.mapper.HouseholdMapper;
-import com.utc.smartapartment.repository.ApartmentRepository;
-import com.utc.smartapartment.repository.HouseholdMemberRepository;
-import com.utc.smartapartment.repository.HouseholdRepository;
-import com.utc.smartapartment.repository.ResidentRepository;
+import com.utc.smartapartment.repository.*;
 import com.utc.smartapartment.service.iApartmentService;
 import com.utc.smartapartment.service.iHouseholdMemberService;
 import com.utc.smartapartment.service.iHouseholdService;
@@ -29,10 +26,12 @@ import java.util.Optional;
 @FieldDefaults(level = AccessLevel.PRIVATE , makeFinal = true)
 public class HouseholdServiceImpl implements iHouseholdService {
     HouseholdRepository householdRepository;
+    HouseholdMemberRepository householdMemberRepository;
     HouseholdMapper householdMapper;
     ApartmentRepository apartmentRepository;
     ResidentRepository residentRepository;
     iHouseholdMemberService householdMemberService;
+    ApartmentOwnerRepository apartmentOwnerRepository;
 
 
 
@@ -181,26 +180,50 @@ public class HouseholdServiceImpl implements iHouseholdService {
         householdMemberService.changeHeadResident(household);
 
     }
-
+    @Transactional
     @Override
     public void changeHouseholdWhenNewOwnerOutside(Apartment apartment, Resident newResident) {
         Household oldHousehold = householdRepository
                 .findByApartmentId(apartment.getId())
                 .orElse(null);
 
+//        ApartmentOwner owner = apartmentOwnerRepository
+//                .findByApartmentIdAndStatus(apartment.getId(),UseStatus.ACTIVE)
+//                .orElseThrow(() -> new RuntimeException("Không tìm thấy chủ sở hữu căn hộ"));
+
+
         if (oldHousehold != null) {
+
+            List<HouseholdMember> householdMember = householdMemberRepository.findByHouseholdId(oldHousehold.getId());
+
+            householdMember.stream().forEach(menber ->{
+                Resident resident = menber.getResident();
+                resident.setApartment(null);
+            });
+            
 
             householdMemberService
                     .deleteByHouseholdId(oldHousehold.getId());
 
+//            oldHousehold.setStatus("INACTIVE");
             householdRepository.delete(oldHousehold);
+
         }
 
         newResident.setApartment(apartment);
         residentRepository.save(newResident);
+        apartment.setStatus(ApartmentStatus.OWNER_OCCUPIED);
 
         Household savedHousehold = householdMapper.toEntity(addResidentToHousehold(apartment.getId(),newResident));
 
-        householdMemberService.createHouseHoldMember(savedHousehold.getId(),newResident,"OWNER",true);
+//        if(!savedHousehold.getHeadResident().equals(owner.getResident().getId())){
+//            apartment.setStatus(ApartmentStatus.RENTED);
+//        }else {
+//            apartment.setStatus(ApartmentStatus.OWNER_OCCUPIED);
+//        }
+
+
+
+//        householdMemberService.createHouseHoldMember(savedHousehold.getId(),newResident,"OWNER",true);
     }
 }

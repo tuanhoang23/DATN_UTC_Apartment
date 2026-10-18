@@ -1,6 +1,7 @@
 package com.utc.smartapartment.mapper;
 
 import com.utc.smartapartment.dto.ApartmentDTO;
+import com.utc.smartapartment.dto.Projection.ApartmentProjection;
 import com.utc.smartapartment.dto.UserDTO;
 import com.utc.smartapartment.entity.Apartment;
 import com.utc.smartapartment.entity.Users;
@@ -14,6 +15,8 @@ import org.mapstruct.NullValuePropertyMappingStrategy;
 public interface ApartmentMapper {
     @Mapping(target = "floorId", source = "floor.id")
     ApartmentDTO toDto(Apartment apartmentEntity);
+
+    ApartmentDTO toDto(ApartmentProjection projection);
 
     @Mapping(target = "floor", ignore = true)
     @Mapping(target = "id", ignore = true)

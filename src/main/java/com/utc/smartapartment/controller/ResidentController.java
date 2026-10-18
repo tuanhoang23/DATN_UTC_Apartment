@@ -85,4 +85,13 @@ public class ResidentController {
                         "data", resident ));
     }
 
+    // lấy các thành viên trong căn hộ để cho vào màn hình 
+    @GetMapping("/apartment/members/{apartmentId}")
+    public ResponseEntity<List<ResidentDTO>> getActiveMembersByApartmentId(
+            @PathVariable Long apartmentId) {
+        return ResponseEntity.ok(
+                residentService.getActiveMembersByApartmentId(apartmentId)
+        );
+    }
+
 }

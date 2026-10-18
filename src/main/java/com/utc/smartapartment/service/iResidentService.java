@@ -22,4 +22,5 @@ public interface iResidentService {
     ResidentDTO updateResident(Long id , ResidentDTO residentDTO);
     ResidentDTO addToApartment(Long apartmentId , ResidentDTO residentDTO) throws BadRequestException;
     void changeStatus(Long residentId);
+    List<ResidentDTO> getActiveMembersByApartmentId (Long apartmentId);
 }
