@@ -5,6 +5,7 @@ import com.utc.smartapartment.Enum.ResidentStatus;
 import com.utc.smartapartment.Enum.UseStatus;
 import com.utc.smartapartment.Enum.UserStatus;
 import com.utc.smartapartment.dto.HouseholdDTO;
+import com.utc.smartapartment.dto.Projection.ResidentProjection;
 import com.utc.smartapartment.dto.ResidentDTO;
 import com.utc.smartapartment.dto.UserDTO;
 import com.utc.smartapartment.dto.request.AddOwnerDTO;
@@ -15,6 +16,8 @@ import com.utc.smartapartment.mapper.ResidentMapper;
 import com.utc.smartapartment.mapper.UserMapper;
 import com.utc.smartapartment.repository.*;
 import com.utc.smartapartment.service.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.AccessLevel;
@@ -48,6 +51,22 @@ public class ResidentServiceImpl implements iResidentService {
     @Override
     public List<ResidentDTO> findAll() {
         return residentRepository.findAllByStatus().stream().map(residentMapper::toDto).toList();
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Override
+    public Page<ResidentDTO> getAllResidents(
+            String keyword,
+            String status,
+            String residenceType,
+            Pageable pageable) {
+
+        return residentRepository.findAllCustomResidentInfo(
+                keyword,
+                status,
+                residenceType,
+                pageable
+        ).map(residentMapper::toDtoPr);
     }
 
     @Override
@@ -94,8 +113,8 @@ public class ResidentServiceImpl implements iResidentService {
         residentSave.setStatus(ResidentStatus.ACTIVE);
         residentSave.setMoveInDate(LocalDate.now());
 
-        Resident savedResident =
-                residentRepository.save(residentSave);
+//        Resident savedResident =
+//                residentRepository.save(residentSave);
 
         UserDTO userDto = new UserDTO();
 
@@ -109,9 +128,9 @@ public class ResidentServiceImpl implements iResidentService {
         UserDTO createdUser = userService.add(userDto);
         Users user =userMapper.toEntity(createdUser);
 
-        savedResident.setUser(user);
+        residentSave.setUser(user);
 
-        return residentMapper.toDto(savedResident);
+        return residentMapper.toDto(residentSave);
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -172,6 +191,8 @@ public class ResidentServiceImpl implements iResidentService {
 
             if (quantityOfMember == 0) {
                 houseHoldService.deleteById(householdId);
+            }else {
+                houseHoldService.reduceMember(household.getId());
             }
         }
 
@@ -187,7 +208,7 @@ public class ResidentServiceImpl implements iResidentService {
         resident.setApartment(null);
         resident.setMoveOutDate(LocalDate.now());
 
-        houseHoldService.reduceMember(householdMember.getHousehold().getId());
+
 
         residentRepository.save(resident);
 
@@ -197,34 +218,51 @@ public class ResidentServiceImpl implements iResidentService {
     @PreAuthorize("hasRole('ADMIN')")
     @Override
     public ResidentDTO updateResident(Long id, ResidentDTO resident) {
-        Resident residentUpdate = residentRepository.findById(id) .orElseThrow(() ->
-                new ResourceNotFoundException(
-                        "Không tìm thấy cư dân: " + id
-                )
-        );
-        if(!Objects.equals(resident.getUserId(),residentUpdate.getUser().getId())){
-            Users user = userRepository.findById(resident.getUserId()).orElseThrow(
-                    () ->
+        Resident residentUpdate = residentRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Không tìm thấy cư dân: " + id
+                        )
+                );
+
+        if (resident.getUserId() != null
+                && (residentUpdate.getUser() == null
+                || !Objects.equals(
+                resident.getUserId(),
+                residentUpdate.getUser().getId()
+        ))) {
+
+            Users user = userRepository.findById(resident.getUserId())
+                    .orElseThrow(() ->
                             new ResourceNotFoundException(
-                                    "Không tìm thấy tài khoản: " + resident.getUserId()
+                                    "Không tìm thấy tài khoản: "
+                                            + resident.getUserId()
                             )
-            );
+                    );
 
             residentUpdate.setUser(user);
-
         }
-        if(!Objects.equals(resident.getApartmentId(),residentUpdate.getApartment().getId())){
-            Apartment apartment = apartmentRepository.findById(resident.getApartmentId()).orElseThrow(
-                    () ->
+
+        if (resident.getApartmentId() != null
+                && (residentUpdate.getApartment() == null
+                || !Objects.equals(
+                resident.getApartmentId(),
+                residentUpdate.getApartment().getId()
+        ))) {
+
+            Apartment apartment = apartmentRepository
+                    .findById(resident.getApartmentId())
+                    .orElseThrow(() ->
                             new ResourceNotFoundException(
-                                    "Không tìm thấy căn hộ: " + resident.getApartmentId()
+                                    "Không tìm thấy căn hộ: "
+                                            + resident.getApartmentId()
                             )
-            );
+                    );
 
             residentUpdate.setApartment(apartment);
         }
 
-        residentMapper.updateToResidentEntity(residentUpdate,resident);
+        residentMapper.updateToResidentEntity(residentUpdate, resident);
         residentRepository.save(residentUpdate);
 
         return residentMapper.toDto(residentUpdate);
@@ -360,7 +398,7 @@ public class ResidentServiceImpl implements iResidentService {
     public List<ResidentDTO> getActiveMembersByApartmentId(Long apartmentId) {
         return residentRepository.findActiveMembersByApartmentId(apartmentId)
                 .stream()
-                .map(residentMapper::toDto)
+                .map(residentMapper::toDtoPr)
                 .toList();
     }
 }

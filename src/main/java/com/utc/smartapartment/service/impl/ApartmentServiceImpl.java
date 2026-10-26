@@ -31,6 +31,7 @@ public class ApartmentServiceImpl implements iApartmentService {
     FloorRepository floorRepository;
 
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     public Page<ApartmentDTO> findAll(
             String keyword,

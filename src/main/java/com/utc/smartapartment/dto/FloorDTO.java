@@ -14,4 +14,5 @@ public class FloorDTO {
      Long buildingId;
      Integer floorNumber;
      String description;
+     Long totalApartments;
 }

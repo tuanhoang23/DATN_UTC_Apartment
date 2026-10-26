@@ -5,12 +5,19 @@ import com.utc.smartapartment.Enum.ResidentStatus;
 import com.utc.smartapartment.dto.ResidentDTO;
 import com.utc.smartapartment.entity.Resident;
 import org.apache.coyote.BadRequestException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.Optional;
 
 public interface iResidentService {
     List<ResidentDTO> findAll();
+    Page<ResidentDTO> getAllResidents(
+            String keyword,
+            String status,
+            String residenceType,
+            Pageable pageable);
     Optional<ResidentDTO> findById(Long id);
     List<Resident> findByApartmentId(Long apartmentId);
     Optional<Resident> findByUserId(Long userId);

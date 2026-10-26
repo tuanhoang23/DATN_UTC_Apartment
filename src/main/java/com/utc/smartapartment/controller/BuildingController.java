@@ -57,6 +57,12 @@ public class BuildingController {
 
     }
 
-    //chưa có sửa
+    @PutMapping("/update/{id}")
+    public ResponseEntity<BuildingDTO> updateBuilding(
+            @PathVariable("id") Long id,
+            @RequestBody BuildingDTO dto
+    ) {
+        return ResponseEntity.ok(buildingService.update(id, dto));
+    }
 
 }

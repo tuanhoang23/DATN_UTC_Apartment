@@ -2,7 +2,7 @@ package com.utc.smartapartment.service.impl;
 
 import com.utc.smartapartment.exception.ResourceNotFoundException;
 import com.utc.smartapartment.dto.FloorDTO;
-import com.utc.smartapartment.dto.FloorRequestDTO;
+import com.utc.smartapartment.dto.request.FloorRequestDTO;
 import com.utc.smartapartment.entity.Building;
 import com.utc.smartapartment.entity.Floor;
 import com.utc.smartapartment.mapper.FloorMapper;
@@ -12,6 +12,7 @@ import com.utc.smartapartment.service.iFloorService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -28,8 +29,10 @@ public class FloorServiceImpl implements iFloorService {
 
     @Override
     public List<FloorDTO> findAll() {
-        List<Floor> floors = floorRepository.findAll();
-        return floors.stream().map(floorMapper::toDto).toList();
+       return floorRepository.findFloorsWithApartmentCount()
+               .stream()
+               .map(floorMapper::toDtoPr)
+               .toList();
     }
 
     @Override
@@ -50,6 +53,7 @@ public class FloorServiceImpl implements iFloorService {
         return floorRepository.findByBuildingIdAndFloorNumber(buildingId, floorNumber);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     public FloorDTO save(FloorDTO floorDto) {
         Building building = buildingRepository.findById(floorDto.getBuildingId())
@@ -68,27 +72,11 @@ public class FloorServiceImpl implements iFloorService {
 
     }
 
+
     @Override
-    public List<FloorDTO> saveMany(FloorRequestDTO request) {
-        Building building = buildingRepository.findById(request.getBuildingId())
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Không tìm thấy tòa nhà: " + request.getBuildingId()
-                        ));
+    public List<FloorDTO> saveMany(List<Floor> request) {
 
-        List<Floor> floors = request.getFloors()
-                .stream()
-                .map(dto -> {
-                    Floor floor = floorMapper.toEntity(dto);
-
-                    // Quan trọng
-                    floor.setBuilding(building);
-
-                    return floor;
-                })
-                .toList();
-
-        return floorRepository.saveAll(floors)
+        return floorRepository.saveAll(request)
                 .stream()
                 .map(floorMapper::toDto)
                 .toList();

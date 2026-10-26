@@ -26,4 +26,6 @@ public class ResidentDTO {
     private LocalDate moveOutDate;
     private ResidentStatus status;
     private LocalDateTime createdAt;
+    private String residenceType;
+
 }

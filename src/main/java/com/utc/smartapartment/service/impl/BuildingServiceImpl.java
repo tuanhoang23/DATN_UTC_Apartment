@@ -2,9 +2,12 @@ package com.utc.smartapartment.service.impl;
 
 import com.utc.smartapartment.dto.BuildingDTO;
 import com.utc.smartapartment.entity.Building;
+import com.utc.smartapartment.entity.Floor;
 import com.utc.smartapartment.mapper.BuildingMapper;
+import com.utc.smartapartment.mapper.FloorMapper;
 import com.utc.smartapartment.repository.BuildingRepository;
 import com.utc.smartapartment.service.iBuildingService;
+import com.utc.smartapartment.service.iFloorService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -12,8 +15,10 @@ import org.apache.coyote.BadRequestException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 @Service
 @RequiredArgsConstructor
@@ -21,16 +26,20 @@ import java.util.Optional;
 public class BuildingServiceImpl implements iBuildingService {
     BuildingRepository buildingRepository;
     BuildingMapper buildingMapper;
+    iFloorService floorService;
+    FloorMapper floorMapper;
 
 
 
     @Override
     public List<BuildingDTO> findAll() {
-        List <Building> buildings = buildingRepository.findAll();
+//        List <Building> buildings = buildingRepository.findAllWithApartmentCount();
 
-        return buildings.stream()
-                .map(buildingMapper::toDto)
+        return buildingRepository.findAllWithApartmentCount()
+                .stream()
+                .map(buildingMapper::toDtoPr)
                 .toList();
+
     }
 
     @Override
@@ -72,6 +81,33 @@ public class BuildingServiceImpl implements iBuildingService {
         Building savedBuilding =
                 buildingRepository.save(building);
 
+        List<Floor> floors = IntStream
+                .rangeClosed(1,savedBuilding.getNumberOfFloors())
+                .mapToObj(i -> {
+                    Floor floor = new Floor();
+                    floor.setBuilding(savedBuilding);
+                    floor.setFloorNumber(i);
+                    floor.setDescription(
+                            i == 1 ? "Tầng 1 (Sảnh & Shophouse)" : "Tầng căn hộ"
+                    );
+                    return floor;
+                }).toList();
+
+
+        floorService.saveMany(floors);
+
         return buildingMapper.toDto(savedBuilding);
+    }
+
+    public BuildingDTO update(Long id, BuildingDTO dto) {
+        Building building = buildingRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tòa nhà: " + id));
+
+
+        buildingMapper.updateEntity(dto, building);
+
+        Building updatedBuilding = buildingRepository.save(building);
+
+        return buildingMapper.toDto(updatedBuilding);
     }
 }

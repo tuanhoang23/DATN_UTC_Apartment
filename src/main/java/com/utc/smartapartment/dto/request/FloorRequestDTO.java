@@ -1,6 +1,7 @@
-package com.utc.smartapartment.dto;
+package com.utc.smartapartment.dto.request;
 
 
+import com.utc.smartapartment.dto.FloorDTO;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 

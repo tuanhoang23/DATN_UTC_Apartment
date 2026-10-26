@@ -3,6 +3,8 @@ package com.utc.smartapartment.repository;
 import com.utc.smartapartment.Enum.ResidentStatus;
 import com.utc.smartapartment.dto.Projection.ResidentProjection;
 import com.utc.smartapartment.entity.Resident;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -53,6 +55,85 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
     """, nativeQuery = true)
     List<ResidentProjection> findActiveMembersByApartmentId(
             @Param("apartmentId") Long apartmentId
+    );
+
+    @Query(
+            value = """
+        SELECT
+            r.id AS id,
+            r.citizen_id AS citizenId,
+            r.created_at AS createdAt,
+            r.date_of_birth AS dateOfBirth,
+            r.email AS email,
+            r.full_name AS fullName,
+            r.gender AS gender,
+            r.move_in_date AS moveInDate,
+            r.move_out_date AS moveOutDate,
+            r.phone AS phone,
+            r.relationship AS relationship,
+            r.status AS status,
+            r.apartment_id AS apartmentId,
+            r.user_id AS userId,
+            r.household_id AS householdId,
+            r.residence_type AS residenceType,
+            a.apartment_code AS apartmentCode
+        FROM residents r
+        LEFT JOIN apartments a ON r.apartment_id = a.id
+        WHERE
+            (
+                :keyword IS NULL
+                OR TRIM(:keyword) = ''
+                OR LOWER(r.full_name)
+                    LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR r.phone LIKE CONCAT('%', :keyword, '%')
+                OR LOWER(r.email)
+                    LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR r.citizen_id LIKE CONCAT('%', :keyword, '%')
+                OR LOWER(a.apartment_code)
+                    LIKE LOWER(CONCAT('%', :keyword, '%'))
+            )
+            AND (
+                :status IS NULL
+                OR :status = ''
+                OR r.status = :status
+            )
+        ORDER BY r.id DESC
+        """,
+            countQuery = """
+        SELECT COUNT(*)
+        FROM residents r
+        LEFT JOIN apartments a ON r.apartment_id = a.id
+        WHERE
+            (
+                :keyword IS NULL
+                OR TRIM(:keyword) = ''
+                OR LOWER(r.full_name)
+                    LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR r.phone LIKE CONCAT('%', :keyword, '%')
+                OR LOWER(r.email)
+                    LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR r.citizen_id LIKE CONCAT('%', :keyword, '%')
+                OR LOWER(a.apartment_code)
+                    LIKE LOWER(CONCAT('%', :keyword, '%'))
+            )
+            AND (
+                :status IS NULL
+                OR :status = ''
+                OR r.status = :status
+            )
+            AND (
+                :residenceType IS NULL
+                OR :residenceType = ''
+                OR r.residence_type = :residenceType
+            )
+        """,
+            nativeQuery = true
+    )
+    Page<ResidentProjection> findAllCustomResidentInfo(
+            @Param("keyword") String keyword,
+            @Param("status") String status,
+            @Param("residenceType") String residenceType,
+            Pageable pageable
     );
 
 }

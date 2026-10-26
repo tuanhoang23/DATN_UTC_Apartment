@@ -2,15 +2,16 @@ package com.utc.smartapartment.controller;
 
 
 import com.utc.smartapartment.ApiResponse.ApiResponse;
-import com.utc.smartapartment.Enum.ApartmentStatus;
-import com.utc.smartapartment.dto.ApartmentDTO;
 import com.utc.smartapartment.dto.ResidentDTO;
-import com.utc.smartapartment.entity.Resident;
 import com.utc.smartapartment.service.iResidentService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.apache.coyote.BadRequestException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -63,10 +64,23 @@ public class ResidentController {
     }
 
     @GetMapping("/getAll")
-    ResponseEntity<List<ResidentDTO>> getAll() {
-        return ResponseEntity
-                .status(HttpStatus.OK)
-                .body(residentService.findAll());
+    public ResponseEntity<Page<ResidentDTO>> getAllResidents(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String residenceType,
+            @PageableDefault(
+                    page = 0,
+                    size = 10,
+                    sort = "id",
+                    direction = Sort.Direction.DESC
+            ) Pageable pageable) {
+
+        return ResponseEntity.ok(residentService.getAllResidents(
+                keyword,
+                status,
+                residenceType,
+                pageable
+        ));
     }
 
     @PutMapping("/update/{id}")

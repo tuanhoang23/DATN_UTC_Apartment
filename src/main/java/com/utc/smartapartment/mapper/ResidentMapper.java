@@ -20,7 +20,7 @@ public interface ResidentMapper {
     @Mapping(source = "apartment.apartmentCode", target = "apartmentCode")
     ResidentDTO toDto(Resident residentEntity);
 
-    ResidentDTO toDto(ResidentProjection residentProjection);
+    ResidentDTO toDtoPr(ResidentProjection residentProjection);
 
 
     @Mapping(target = "user", ignore = true)

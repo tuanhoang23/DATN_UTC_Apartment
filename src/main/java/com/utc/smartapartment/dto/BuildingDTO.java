@@ -5,9 +5,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import java.time.LocalDateTime;
 
-/**
- * DTO cho bảng `buildings`.
- */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -19,4 +16,5 @@ public class BuildingDTO {
     private Integer numberOfFloors;
     private String description;
     private LocalDateTime createdAt;
+    private Long totalApartments;
 }

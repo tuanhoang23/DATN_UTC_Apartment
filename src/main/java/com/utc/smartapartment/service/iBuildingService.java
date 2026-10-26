@@ -14,4 +14,5 @@ public interface iBuildingService {
     Building save(Building building);
     Boolean deleteById(Long id);
     public BuildingDTO add(BuildingDTO building) throws BadRequestException;
+    public BuildingDTO update(Long id, BuildingDTO dto);
 }
