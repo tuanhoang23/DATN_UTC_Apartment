@@ -147,4 +147,6 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
     List<Apartment> findByFloorId(Long floorId);
 
     List<Apartment> findByStatus(String status);
+
+    boolean existsByFloorId(Long id);
 }

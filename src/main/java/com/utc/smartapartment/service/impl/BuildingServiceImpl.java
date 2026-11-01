@@ -3,9 +3,13 @@ package com.utc.smartapartment.service.impl;
 import com.utc.smartapartment.dto.BuildingDTO;
 import com.utc.smartapartment.entity.Building;
 import com.utc.smartapartment.entity.Floor;
+import com.utc.smartapartment.exception.BusinessException;
+import com.utc.smartapartment.exception.ResourceNotFoundException;
 import com.utc.smartapartment.mapper.BuildingMapper;
 import com.utc.smartapartment.mapper.FloorMapper;
+import com.utc.smartapartment.repository.ApartmentRepository;
 import com.utc.smartapartment.repository.BuildingRepository;
+import com.utc.smartapartment.repository.FloorRepository;
 import com.utc.smartapartment.service.iBuildingService;
 import com.utc.smartapartment.service.iFloorService;
 import lombok.AccessLevel;
@@ -27,7 +31,8 @@ public class BuildingServiceImpl implements iBuildingService {
     BuildingRepository buildingRepository;
     BuildingMapper buildingMapper;
     iFloorService floorService;
-    FloorMapper floorMapper;
+    FloorRepository floorRepository;
+    ApartmentRepository apartmentRepository;
 
 
 
@@ -60,11 +65,24 @@ public class BuildingServiceImpl implements iBuildingService {
 
     @Override
     public Boolean deleteById(Long id) {
-        if(buildingRepository.existsById(id)){
-            buildingRepository.deleteById(id);
-            return true;
+
+        Building building = buildingRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tòa nhà với ID: " + id));
+
+        List<Floor> floors = floorRepository.findByBuildingId(id);
+        for (Floor floor : floors) {
+            if (apartmentRepository.existsByFloorId(floor.getId())) {
+                throw new BusinessException(
+                        "Không thể xóa tòa nhà \"" + building.getName() +
+                                "\" vì vẫn còn căn hộ đang hoạt động tại Tầng " + floor.getFloorNumber() + "!"
+                );
+            }
         }
-        return false;
+        if (!floors.isEmpty()) {
+            floorRepository.deleteAll(floors);
+        }
+        buildingRepository.delete(building);
+        return true;
     }
 
     @PreAuthorize("hasRole('ADMIN')")

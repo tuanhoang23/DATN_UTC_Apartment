@@ -48,10 +48,7 @@ public class ApartmentServiceImpl implements iApartmentService {
                 )
                 .map(apartmentMapper::toDto);
     }
-//    @Override
-//    public List<ApartmentDTO> findAll() {
-//        return apartmentRepository.findAllCustomApartmentInfo();
-//    }
+
 
     @Override
     public Optional<ApartmentDTO> findById(Long id) {

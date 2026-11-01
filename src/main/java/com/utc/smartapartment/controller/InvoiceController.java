@@ -6,6 +6,7 @@ import com.utc.smartapartment.dto.ConfirmPaymentDTO;
 import com.utc.smartapartment.dto.InvoiceDTO;
 import com.utc.smartapartment.dto.PaymentDTO;
 import com.utc.smartapartment.dto.WaterRecordDTO;
+import com.utc.smartapartment.dto.respone.InvoiceResponeDTO;
 import com.utc.smartapartment.dto.respone.QrPaymentResponse;
 import com.utc.smartapartment.service.iInvoiceService;
 import lombok.AccessLevel;
@@ -38,7 +39,7 @@ public class InvoiceController {
     }
 
     @GetMapping("/get-invoice")
-    ResponseEntity<ApiResponse<List<InvoiceDTO>>> getRecord() {
+    ResponseEntity<ApiResponse<List<InvoiceResponeDTO>>> getRecord() {
         return  ResponseEntity.ok(
                 new ApiResponse<>(
                         "Lấy toàn bộ hóa đơn thành công",
@@ -87,6 +88,31 @@ public class InvoiceController {
                 new ApiResponse<>(
                         "Xác nhận thanh toán thành công",
                         invoiceService.confirmPayment(dto)
+                )
+        );
+    }
+
+
+    @PutMapping("/update/{id}")
+    public ResponseEntity<ApiResponse<InvoiceDTO>> updateInvoice(
+            @PathVariable Long id,
+            @RequestBody InvoiceDTO invoice) {
+
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        "Cập nhật hóa đơn thành công",
+                        invoiceService.update(id, invoice)
+                )
+        );
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<String>> deleteInvoice(@PathVariable Long id) {
+        invoiceService.deleteById(id);
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        "Xóa hóa đơn thành công",
+                        "Đã xóa hóa đơn có ID: " + id
                 )
         );
     }

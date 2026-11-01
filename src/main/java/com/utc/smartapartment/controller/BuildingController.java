@@ -47,7 +47,7 @@ public class BuildingController {
     }
 
     @DeleteMapping("/delete/{id}")
-    public ResponseEntity<String> removeUser(@PathVariable("id") Long id) {
+    public ResponseEntity<String> deleteBuilding(@PathVariable("id") Long id) {
         if(buildingService.deleteById(id)){
             return ResponseEntity.status(HttpStatus.OK)
                     .body("Xóa thành công");

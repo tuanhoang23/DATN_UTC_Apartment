@@ -1,11 +1,13 @@
 package com.utc.smartapartment.service.impl;
 
+import com.utc.smartapartment.exception.BusinessException;
 import com.utc.smartapartment.exception.ResourceNotFoundException;
 import com.utc.smartapartment.dto.FloorDTO;
 import com.utc.smartapartment.dto.request.FloorRequestDTO;
 import com.utc.smartapartment.entity.Building;
 import com.utc.smartapartment.entity.Floor;
 import com.utc.smartapartment.mapper.FloorMapper;
+import com.utc.smartapartment.repository.ApartmentRepository;
 import com.utc.smartapartment.repository.BuildingRepository;
 import com.utc.smartapartment.repository.FloorRepository;
 import com.utc.smartapartment.service.iFloorService;
@@ -25,6 +27,7 @@ public class FloorServiceImpl implements iFloorService {
     FloorRepository floorRepository;
     FloorMapper floorMapper;
     BuildingRepository buildingRepository;
+    ApartmentRepository apartmentRepository;
 
 
     @Override
@@ -68,6 +71,9 @@ public class FloorServiceImpl implements iFloorService {
 
         Floor savedFloor = floorRepository.save(floor);
 
+        building.incrementNumberOfFloors();
+        buildingRepository.save(building);
+
         return floorMapper.toDto(savedFloor);
 
     }
@@ -85,6 +91,39 @@ public class FloorServiceImpl implements iFloorService {
 
     @Override
     public void deleteById(Long id) {
-        floorRepository.deleteById(id);
+        Floor floor = floorRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Không tìm thấy tầng với ID: " + id
+                        ));
+
+        if (apartmentRepository.existsByFloorId(id)) {
+            throw new BusinessException(
+                    "Không thể xóa tầng vì vẫn còn căn hộ thuộc tầng này"
+            );
+        }
+
+        floorRepository.delete(floor);
+
+        Building building = floor.getBuilding();
+        if (building != null) {
+            building.reduceNumberOfFloors();
+            buildingRepository.save(building);
+        }
+    }
+
+    @Override
+    public FloorDTO update(Long id, FloorDTO dto) {
+        Floor floor = floorRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Không tìm thấy tầng với ID: " + id
+                        ));
+
+        floorMapper.updateFloor(dto, floor);
+
+        Floor updatedFloor = floorRepository.save(floor);
+
+        return floorMapper.toDto(updatedFloor);
     }
 }

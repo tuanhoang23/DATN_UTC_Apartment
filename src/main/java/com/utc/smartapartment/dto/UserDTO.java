@@ -3,6 +3,9 @@ package com.utc.smartapartment.dto;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
 
 @Data
 @Builder
@@ -17,6 +20,7 @@ public class UserDTO {
      String email;
      String phone;
      String fullName;
+     LocalDateTime createdAt;
      Long roleId;
      String status = "ACTIVE";
 }

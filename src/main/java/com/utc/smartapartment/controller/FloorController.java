@@ -58,5 +58,16 @@ public class FloorController {
                 .body(floorService.findByBuildingId(id));
     }
 
-    // chưa có sửa xóa
+    @PutMapping("/update/{id}")
+    public ResponseEntity<FloorDTO> updateFloor(
+            @PathVariable("id") Long id,
+            @RequestBody FloorDTO dto
+    ) {
+        return ResponseEntity.ok(floorService.update(id, dto));
+    }
+    @DeleteMapping("/delete/{id}")
+    public ResponseEntity<String> deleteFloor(@PathVariable("id") Long id) {
+        floorService.deleteById(id);
+        return ResponseEntity.ok("Xóa tầng thành công");
+    }
 }

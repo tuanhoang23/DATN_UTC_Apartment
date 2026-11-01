@@ -29,10 +29,5 @@ public class InvoiceDTO {
      LocalDate dueDate;
      InvoiceStatus status;
      LocalDateTime createdAt;
-//     Long apartmentId;
-//     LocalDate billingMonth;
-//     BigDecimal serviceFee;
-//     BigDecimal parkingFee;
-//     BigDecimal otherFee;
-//     LocalDate dueDate;
+
 }

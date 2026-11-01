@@ -5,6 +5,7 @@ import com.utc.smartapartment.Enum.PaymentStatus;
 import com.utc.smartapartment.dto.ConfirmPaymentDTO;
 import com.utc.smartapartment.dto.InvoiceDTO;
 import com.utc.smartapartment.dto.PaymentDTO;
+import com.utc.smartapartment.dto.respone.InvoiceResponeDTO;
 import com.utc.smartapartment.dto.respone.QrPaymentResponse;
 import com.utc.smartapartment.entity.*;
 import com.utc.smartapartment.exception.BusinessException;
@@ -28,7 +29,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -57,10 +57,11 @@ public class InvoiceServiceImpl implements iInvoiceService {
 
 
     @Override
-    public List<InvoiceDTO> findAll() {
-        List<Invoice> invoices = invoiceRepository.findAll();
-
-        return invoices.stream().map(invoiceMapper::toDto).toList();
+    public List<InvoiceResponeDTO> findAll() {
+        return invoiceRepository.findAllInvoiceCustom()
+                .stream()
+                .map(invoiceMapper::toResponseDTO)
+                .toList();
     }
 
     @Override
@@ -149,69 +150,37 @@ public class InvoiceServiceImpl implements iInvoiceService {
             );
         }
 
-        LocalDate startDate =invoice.getBillingMonth().withDayOfMonth(1);
+        LocalDate startDate = invoice.getBillingMonth().withDayOfMonth(1);
         LocalDate endDate = invoice.getBillingMonth().withDayOfMonth(
-                invoice.getBillingMonth().getDayOfMonth()
+                invoice.getBillingMonth().lengthOfMonth()
         );
-        Long idFindRecord =invoice.getApartmentId();
 
-        ElectricityRecord electricityRecord =
-                electricityRecordRepository
-                        .findByApartmentIdAndReadingMonthBetween(
-                                idFindRecord,
-                                startDate,
-                                endDate
-                        ).orElseThrow(
-                                () -> new BusinessException(
-                                        "Chưa có bản ghi điện của tháng này"
-                                )
-                        );
+        Long idFindRecord = invoice.getApartmentId();
 
-        WaterRecord waterRecord =
-                waterRecordRepository
-                        .findByApartmentIdAndReadingMonthBetween(
-                                idFindRecord,
-                                startDate,
-                                endDate
-                        )
-                        .orElseThrow(
-                                () -> new BusinessException(
-                                        "Chưa có bản ghi nước của tháng này"
-                                )
-                        );
+        // 1. Tiền điện: Nếu có bản ghi thì lấy số tiền, nếu không có thì mặc định = 0
+        BigDecimal electricityFee = electricityRecordRepository
+                .findByApartmentIdAndReadingMonthBetween(idFindRecord, startDate, endDate)
+                .map(ElectricityRecord::getTotalAmount)
+                .orElse(invoice.getElectricityFee() != null ? invoice.getElectricityFee() : BigDecimal.ZERO);
 
 
-        BigDecimal electricityFee =
-                electricityRecord.getTotalAmount();
+        // 2. Tiền nước: Tương tự, nếu không có bản ghi thì mặc định = 0
+        BigDecimal waterFee = waterRecordRepository
+                .findByApartmentIdAndReadingMonthBetween(idFindRecord, startDate, endDate)
+                .map(WaterRecord::getTotalAmount)
+                .orElse(invoice.getWaterFee() != null ? invoice.getWaterFee() : BigDecimal.ZERO);
 
+        BigDecimal serviceFee = invoice.getServiceFee() != null ? invoice.getServiceFee() : BigDecimal.ZERO;
 
-        BigDecimal waterFee =
-                waterRecord.getTotalAmount();
+        BigDecimal parkingFee = invoice.getParkingFee() != null ? invoice.getParkingFee() : BigDecimal.ZERO;
 
-        BigDecimal serviceFee =
-                invoice.getServiceFee() != null
-                        ? invoice.getServiceFee()
-                        : BigDecimal.ZERO;
+        BigDecimal otherFee = invoice.getOtherFee() != null ? invoice.getOtherFee() : BigDecimal.ZERO;
 
-        // khi lam chuc nang để xe thì sẽ nâng cấp
-        BigDecimal parkingFee =
-                invoice.getParkingFee() != null
-                        ? invoice.getParkingFee()
-                        : BigDecimal.ZERO;
-
-        BigDecimal otherFee =
-                invoice.getOtherFee() != null
-                        ? invoice.getOtherFee()
-                        : BigDecimal.ZERO;
-
-        BigDecimal totalAmount =
-                serviceFee
-                        .add(electricityFee)
-                        .add(waterFee)
-                        .add(parkingFee)
-                        .add(otherFee);
-
-
+        BigDecimal totalAmount = serviceFee
+                .add(electricityFee)
+                .add(waterFee)
+                .add(parkingFee)
+                .add(otherFee);
 
         Invoice invoiceRecord = new Invoice();
         invoiceRecord.setApartment(apartment);
@@ -238,7 +207,8 @@ public class InvoiceServiceImpl implements iInvoiceService {
         return invoiceMapper.toDto(savedInvoice);
     }
 
-    @PreAuthorize("hasRole('RESIDENT')")
+
+    @PreAuthorize("hasAnyRole('RESIDENT','ADMIN')")
     @Override
     public QrPaymentResponse generatePaymentQR(Long invoiceId) {
 
@@ -265,6 +235,10 @@ public class InvoiceServiceImpl implements iInvoiceService {
         if (remainingAmount.compareTo(
                 BigDecimal.ZERO) <= 0) {
 
+            if (invoice.getStatus() != InvoiceStatus.PAID) {
+                invoice.setStatus(InvoiceStatus.PAID);
+                invoiceRepository.save(invoice);
+            }
             throw new BusinessException(
                     "Hóa đơn đã được thanh toán"
             );
@@ -328,6 +302,7 @@ public class InvoiceServiceImpl implements iInvoiceService {
         return dto;
     }
 
+    @Transactional
     @PreAuthorize("hasRole('ADMIN')")
     @Override
     public PaymentDTO confirmPayment(ConfirmPaymentDTO dto) throws BadRequestException {
@@ -386,12 +361,7 @@ public class InvoiceServiceImpl implements iInvoiceService {
         BigDecimal newPaidAmount =
                 paidAmount.add(dto.getAmount());
 
-        System.out.println("===== PAYMENT DEBUG =====");
-        System.out.println("Invoice total: " + invoice.getTotalAmount());
-        System.out.println("Paid amount: " + paidAmount);
-        System.out.println("Current amount: " + dto.getAmount());
-        System.out.println("New paid amount: " + newPaidAmount);
-        System.out.println("=========================");
+
         if (newPaidAmount.compareTo(invoice.getTotalAmount()) >= 0) {
 
             invoice.setStatus(InvoiceStatus.PAID);
@@ -400,17 +370,33 @@ public class InvoiceServiceImpl implements iInvoiceService {
 
             invoice.setStatus(InvoiceStatus.PARTIALLY_PAID);
         }
-        System.out.println("===== PAYMENT DEBUG =====");
-        System.out.println("Invoice total: " + invoice.getTotalAmount());
-        System.out.println("Paid amount: " + paidAmount);
-        System.out.println("Current amount: " + dto.getAmount());
-        System.out.println("New paid amount: " + newPaidAmount);
-        System.out.println("=========================");
+
         invoiceRepository.save(invoice);
 
         return paymentMapper.toDto(payment);
     }
 
+
+
+    @Transactional
+    @Override
+    public InvoiceDTO update(Long id, InvoiceDTO dto) {
+        Invoice invoice = invoiceRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy hóa đơn"));
+
+        invoiceMapper.updateToInvoiceEntity(invoice, dto);
+
+        BigDecimal total = java.util.stream.Stream.of(
+                invoice.getServiceFee(),
+                invoice.getElectricityFee(),
+                invoice.getWaterFee(),
+                invoice.getParkingFee(),
+                invoice.getOtherFee()
+        ).filter(java.util.Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+        invoice.setTotalAmount(total);
+
+        return invoiceMapper.toDto(invoiceRepository.save(invoice));
+    }
 
     private String generateInvoiceCode(
             Long apartmentId,

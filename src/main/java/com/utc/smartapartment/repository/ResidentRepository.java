@@ -136,4 +136,5 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
             Pageable pageable
     );
 
+    boolean existsByUserId(Long id);
 }

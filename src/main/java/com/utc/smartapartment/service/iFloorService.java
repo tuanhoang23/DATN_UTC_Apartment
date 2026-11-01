@@ -14,4 +14,5 @@ public interface iFloorService {
     FloorDTO save(FloorDTO floor);
     public List<FloorDTO> saveMany(List<Floor> request);
     void deleteById(Long id);
+    FloorDTO update(Long id, FloorDTO dto);
 }

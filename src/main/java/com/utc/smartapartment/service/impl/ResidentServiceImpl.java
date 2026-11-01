@@ -108,29 +108,42 @@ public class ResidentServiceImpl implements iResidentService {
             throw new IllegalArgumentException("không được để trống thông tin cư dân");
         }
 
+        if (resident.getCitizenId() != null && residentRepository.existsByCitizenId(resident.getCitizenId())) {
+            throw new BadRequestException("Số CCCD/CMND đã tồn tại: " + resident.getCitizenId());
+        }
+
         Resident residentSave = residentMapper.toEntity(resident);
 
         residentSave.setStatus(ResidentStatus.ACTIVE);
-        residentSave.setMoveInDate(LocalDate.now());
+        if (residentSave.getMoveInDate() == null) {
+            residentSave.setMoveInDate(LocalDate.now());
+        }
 
-//        Resident savedResident =
-//                residentRepository.save(residentSave);
+        Users user = null;
+        if (resident.getEmail() != null && !resident.getEmail().isBlank()) {
+            String email = resident.getEmail().trim();
+            Optional<Users> existingUser = userRepository.findByUsername(email);
+            if (existingUser.isPresent()) {
+                user = existingUser.get();
+            } else {
+                UserDTO userDto = new UserDTO();
+                userDto.setUsername(email);
+                userDto.setEmail(email);
+                userDto.setFullName(resident.getFullName());
+                userDto.setPhone(resident.getPhone());
+                userDto.setPassword("123456");
+                userDto.setRoleId(3L);
 
-        UserDTO userDto = new UserDTO();
-
-        userDto.setUsername(resident.getEmail());
-        userDto.setEmail(resident.getEmail());
-        userDto.setFullName(resident.getFullName());
-        userDto.setPhone(resident.getPhone());
-        userDto.setPassword("123456");
-        userDto.setRoleId(3L);
-
-        UserDTO createdUser = userService.add(userDto);
-        Users user =userMapper.toEntity(createdUser);
+                UserDTO createdUser = userService.add(userDto);
+                user = userRepository.findById(createdUser.getId()).orElse(null);
+            }
+        }
 
         residentSave.setUser(user);
 
-        return residentMapper.toDto(residentSave);
+        Resident savedResident = residentRepository.save(residentSave);
+
+        return residentMapper.toDto(savedResident);
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -390,6 +403,11 @@ public class ResidentServiceImpl implements iResidentService {
         );
 
         resident.setStatus(ResidentStatus.ACTIVE);
+
+        Users user = resident.getUser();
+        user.setStatus(UserStatus.ACTIVE);
+        userRepository.save(user);
+
 
         residentRepository.save(resident);
     }

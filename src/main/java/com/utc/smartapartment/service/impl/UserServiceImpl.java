@@ -1,11 +1,13 @@
 package com.utc.smartapartment.service.impl;
 
 import com.utc.smartapartment.dto.ChangePasswordRequest;
+import com.utc.smartapartment.entity.Resident;
 import com.utc.smartapartment.exception.ResourceNotFoundException;
 import com.utc.smartapartment.dto.UserDTO;
 import com.utc.smartapartment.entity.Roles;
 import com.utc.smartapartment.entity.Users;
 import com.utc.smartapartment.mapper.UserMapper;
+import com.utc.smartapartment.repository.ResidentRepository;
 import com.utc.smartapartment.repository.RoleRepository;
 import com.utc.smartapartment.repository.UserRepository;
 import com.utc.smartapartment.service.iUserService;
@@ -30,6 +32,7 @@ import java.util.Optional;
 public class UserServiceImpl implements iUserService {
 
     UserRepository userRepository;
+    ResidentRepository residentRepository;
     RoleRepository roleRepository;
     PasswordEncoder passwordEncoder;
     UserMapper userMapper;
@@ -123,11 +126,21 @@ public class UserServiceImpl implements iUserService {
     @PreAuthorize("hasRole('ADMIN')")
     @Override
     public Boolean deleteById(Long id) {
-        if(userRepository.existsById(id)){
-            userRepository.deleteById(id);
-            return true;
+
+        if (!userRepository.existsById(id)) {
+            throw new ResourceNotFoundException(
+                    "Không tìm thấy tài khoản có ID: " + id
+            );
         }
-        return false;
+
+        if (residentRepository.existsByUserId(id)) {
+            throw new IllegalStateException(
+                    "Không thể xóa tài khoản vì đang liên kết với hồ sơ cư dân!"
+            );
+        }
+
+        userRepository.deleteById(id);
+        return true;
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -145,6 +158,11 @@ public class UserServiceImpl implements iUserService {
                             userUpdate.getPassword()
                     )
             );
+        }
+        if (userUpdate.getRoleId() != null) {
+            Roles role = roleRepository.findById(userUpdate.getRoleId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy role: " + userUpdate.getRoleId()));
+            users.setRole(role);
         }
 
         userMapper.updateToUserEntity(users,userUpdate);

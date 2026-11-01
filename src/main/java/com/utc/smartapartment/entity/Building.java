@@ -41,4 +41,15 @@ public class Building {
     protected void onCreate() {
         createdAt = LocalDateTime.now();
     }
+
+    public void incrementNumberOfFloors() {
+        this.numberOfFloors = (this.numberOfFloors == null ? 0 : this.numberOfFloors) + 1;
+    }
+    public void reduceNumberOfFloors() {
+        if (this.numberOfFloors != null && this.numberOfFloors > 0) {
+            this.numberOfFloors--;
+        } else {
+            this.numberOfFloors = 0;
+        }
+    }
 }

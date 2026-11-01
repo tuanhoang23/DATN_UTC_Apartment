@@ -68,4 +68,15 @@ public class Invoice {
     protected void onCreate() {
         createdAt = LocalDateTime.now();
     }
+
+    public void calculateTotalAmount() {
+        this.totalAmount = java.util.stream.Stream.of(
+                        serviceFee,
+                        parkingFee,
+//                        facilityFee, // hoặc electricityFee, waterFee tùy cấu hình bạn chọn
+                        otherFee
+                )
+                .filter(java.util.Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
 }

@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMailMessage;
 import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
@@ -27,7 +28,7 @@ public class EmailService implements iEmailService {
     @Value("${spring.mail.username}")
     protected String emailFrom;
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @Async("taskExecutor")
     @Override
     public void sendAccountCreatedEmail(String emailTo, String username, String password,String fullName) {
         MimeMessage message = javaMailSender.createMimeMessage();
