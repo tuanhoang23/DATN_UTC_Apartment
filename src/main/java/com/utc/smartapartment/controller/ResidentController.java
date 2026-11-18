@@ -108,4 +108,30 @@ public class ResidentController {
         );
     }
 
+
+    
+    // Xóa cư dân khỏi căn hộ
+    @DeleteMapping("/apartments/{apartmentId}/members/{residentId}")
+    public ResponseEntity<ApiResponse<String>> removeResidentFromApartment(
+            @PathVariable Long apartmentId,
+            @PathVariable Long residentId) {
+        residentService.removeResidentFromApartment(apartmentId, residentId);
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        "Xóa cư dân khỏi căn hộ thành công",
+                        null
+                )
+        );
+    }
+
+
+    @GetMapping("/me")
+    public ResponseEntity<ApiResponse<ResidentDTO>> getCurrentResident() {
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        "Lấy thông tin cư dân thành công",
+                        residentService.getCurrentResident()
+                )
+        );
+    }
 }

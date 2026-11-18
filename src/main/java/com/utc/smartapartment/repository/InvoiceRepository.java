@@ -17,6 +17,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     List<Invoice> findByApartmentId(Long apartmentId);
     List<Invoice> findByBillingMonth(LocalDate billingMonth);
     boolean existsByApartmentIdAndBillingMonth(Long apartmentId, LocalDate billingMonth);
+    Optional<Invoice> findByApartmentIdAndBillingMonth(Long apartmentId, LocalDate billingMonth);
     List<Invoice> findByStatusIn(List<InvoiceStatus> statuses);
     List<Invoice> findByDueDateBeforeAndStatusIn(LocalDate date, List<InvoiceStatus> statuses);
 
@@ -35,10 +36,11 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
             COALESCE(i.parking_fee, 0) AS parkingFee,
             COALESCE(i.electricity_fee, 0) AS electricityFee,
             COALESCE(i.water_fee, 0) AS waterFee,
+            COALESCE(i.facility_fee, 0) AS facilityFee,
             COALESCE(i.other_fee, 0) AS otherFee,
             COALESCE(
                 i.total_amount, 
-                COALESCE(i.service_fee, 0) + COALESCE(i.parking_fee, 0) + COALESCE(i.electricity_fee, 0) + COALESCE(i.water_fee, 0) + COALESCE(i.other_fee, 0)
+                COALESCE(i.service_fee, 0) + COALESCE(i.parking_fee, 0) + COALESCE(i.electricity_fee, 0) + COALESCE(i.water_fee, 0) + COALESCE(i.facility_fee, 0) + COALESCE(i.other_fee, 0)
             ) AS totalAmount,
             i.status AS status,
             p.payment_method AS paymentMethod,

@@ -1,8 +1,10 @@
 package com.utc.smartapartment.service;
 
+import com.utc.smartapartment.dto.BatchInvoiceRequestDTO;
 import com.utc.smartapartment.dto.ConfirmPaymentDTO;
 import com.utc.smartapartment.dto.InvoiceDTO;
 import com.utc.smartapartment.dto.PaymentDTO;
+import com.utc.smartapartment.dto.respone.BatchInvoiceResponseDTO;
 import com.utc.smartapartment.dto.respone.InvoiceResponeDTO;
 import com.utc.smartapartment.dto.respone.QrPaymentResponse;
 import com.utc.smartapartment.entity.Invoice;
@@ -27,4 +29,6 @@ public interface iInvoiceService {
     BigDecimal calculateRemainingAmount(Invoice invoice, BigDecimal paidAmount);
     QrPaymentResponse generatePaymentQR(Long invoiceId);
     PaymentDTO confirmPayment(ConfirmPaymentDTO confirm) throws BadRequestException;
+    BatchInvoiceResponseDTO generateBatchInvoices(BatchInvoiceRequestDTO request);
+    BigDecimal calculateFacilityFee(Long apartmentId, String billingMonth);
 }

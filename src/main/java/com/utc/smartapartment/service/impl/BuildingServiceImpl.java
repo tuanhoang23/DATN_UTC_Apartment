@@ -38,13 +38,17 @@ public class BuildingServiceImpl implements iBuildingService {
 
     @Override
     public List<BuildingDTO> findAll() {
-//        List <Building> buildings = buildingRepository.findAllWithApartmentCount();
-
-        return buildingRepository.findAllWithApartmentCount()
-                .stream()
-                .map(buildingMapper::toDtoPr)
-                .toList();
-
+        try {
+            return buildingRepository.findAllWithApartmentCount()
+                    .stream()
+                    .map(buildingMapper::toDtoPr)
+                    .toList();
+        } catch (Exception e) {
+            return buildingRepository.findAll()
+                    .stream()
+                    .map(buildingMapper::toDto)
+                    .toList();
+        }
     }
 
     @Override

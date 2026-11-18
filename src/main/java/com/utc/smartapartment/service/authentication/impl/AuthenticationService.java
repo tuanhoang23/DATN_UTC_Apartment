@@ -50,10 +50,8 @@ public class AuthenticationService implements iAuthenticationService {
                 user.getPassword()
         );
 
-
-
         if (!authenticated) {
-            throw new InvalidCredentialsException("Sai username hoặc password");
+            throw new InvalidCredentialsException("Sai mật khẩu");
         }
 
         var token = jwtService.generateToken(auth.getUsername(),user.getRole().getName(),user.getId());

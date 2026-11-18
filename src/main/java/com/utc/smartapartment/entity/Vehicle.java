@@ -1,17 +1,13 @@
 package com.utc.smartapartment.entity;
 
+import com.utc.smartapartment.Enum.VehicleStatus;
+import com.utc.smartapartment.Enum.VehicleType;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
 import java.time.LocalDateTime;
 
-/**
- * Entity tương ứng bảng 'vehicles'.
- * PK: id (BIGINT AUTO_INCREMENT)
- * FK: resident_id -> residents(id)
- * Quan hệ JPA: @ManyToOne Resident (LAZY)
- */
 @Entity
 @Table(name = "vehicles")
 @Getter
@@ -33,8 +29,9 @@ public class Vehicle {
     @Column(name = "license_plate", nullable = false, unique = true, length = 20)
     private String licensePlate;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "vehicle_type", nullable = false, length = 30)
-    private String vehicleType;
+    private VehicleType vehicleType;
 
     @Column(length = 50)
     private String brand;
@@ -42,8 +39,9 @@ public class Vehicle {
     @Column(length = 30)
     private String color;
 
+    @Enumerated(EnumType.STRING)
     @Column(length = 20)
-    private String status = "ACTIVE";
+    private VehicleStatus status = VehicleStatus.ACTIVE;
 
     @Column(name = "registered_at")
     private LocalDateTime registeredAt;

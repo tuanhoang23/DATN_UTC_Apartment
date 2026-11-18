@@ -20,7 +20,7 @@ public interface iApartmentService {
 
 //    List<ApartmentDTO> findAll();
 
-
+    List<ApartmentDTO> findByBuildingId(Long buildingId);
 
     Optional<ApartmentDTO> findById(Long id);
     Optional<Apartment> findByApartmentCode(String code);
@@ -30,4 +30,5 @@ public interface iApartmentService {
     void deleteById(Long id);
     ApartmentDTO update(Long id ,ApartmentDTO apartment);
     ApartmentDTO updateStatus(Long id , ApartmentStatus status);
+    List<com.utc.smartapartment.dto.MyApartmentDTO> getMyApartments();
 }

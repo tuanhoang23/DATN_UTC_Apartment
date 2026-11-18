@@ -204,6 +204,16 @@ public class ResidentServiceImpl implements iResidentService {
 
             if (quantityOfMember == 0) {
                 houseHoldService.deleteById(householdId);
+                if (resident.getApartment() != null) {
+                    Apartment apt = resident.getApartment();
+                    Optional<ApartmentOwner> activeOwner = apartmentOwnerRepository.findByApartmentIdAndStatus(apt.getId(), UseStatus.ACTIVE);
+                    if (activeOwner.isPresent()) {
+                        apt.setStatus(ApartmentStatus.OWNER_NOT_OCCUPIED);
+                    } else {
+                        apt.setStatus(ApartmentStatus.AVAILABLE);
+                    }
+                    apartmentRepository.save(apt);
+                }
             }else {
                 houseHoldService.reduceMember(household.getId());
             }
@@ -369,12 +379,13 @@ public class ResidentServiceImpl implements iResidentService {
             // Thêm thành viên khác thì giữ nguyên trạng thái
             apartment.setStatus(ApartmentStatus.OWNER_OCCUPIED);
 
-        } else if (owner != null) {
+        } else {
 
-            // Có chủ sở hữu nhưng người được thêm không phải chủ sở hữu
+            // Có chủ sở hữu nhưng người được thêm không phải chủ sở hữu, hoặc căn hộ chưa có chủ tư nhân mà có khách thuê
             apartment.setStatus(ApartmentStatus.RENTED);
 
         }
+        apartmentRepository.save(apartment);
 
         Resident savedResident = residentRepository.save(resident);
 
@@ -418,5 +429,74 @@ public class ResidentServiceImpl implements iResidentService {
                 .stream()
                 .map(residentMapper::toDtoPr)
                 .toList();
+    }
+
+    @PreAuthorize("hasAnyRole('RESIDENT', 'ADMIN')")
+    @Override
+    public ResidentDTO getCurrentResident() {
+        Users currentUser = userService.getCurrentUser();
+        Resident resident = residentRepository.findByUserId(currentUser.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Tài khoản chưa được liên kết với hồ sơ cư dân"));
+        return residentMapper.toDto(resident);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    @Override
+    public ResidentDTO removeResidentFromApartment(Long apartmentId, Long residentId) {
+        Resident resident = residentRepository.findById(residentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cư dân: " + residentId));
+
+        Apartment apartment = apartmentRepository.findById(apartmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy căn hộ: " + apartmentId));
+
+        HouseholdMember householdMember = householdMemberService.findByResidentId(resident.getId());
+
+        if (householdMember != null && householdMember.getHousehold() != null
+                && householdMember.getHousehold().getApartment() != null
+                && householdMember.getHousehold().getApartment().getId().equals(apartmentId)) {
+
+            Household household = householdMember.getHousehold();
+            Long householdId = household.getId();
+
+            if (Boolean.TRUE.equals(householdMember.getIsHead())) {
+                List<HouseholdMember> members = householdMemberService.findByHouseholdId(householdId);
+                HouseholdMember newHeadMember = members.stream()
+                        .filter(member -> !member.getResident().getId().equals(resident.getId()))
+                        .findFirst()
+                        .orElse(null);
+
+                if (newHeadMember != null) {
+                    household.setHeadResident(newHeadMember.getResident());
+                    newHeadMember.setIsHead(true);
+                    householdRepository.save(household);
+                    householdMemberRepository.save(newHeadMember);
+                }
+            }
+
+            householdMemberService.deleteById(householdMember.getId());
+
+            int quantityOfMember = houseHoldService.checkNumberOfMembers(householdId);
+            if (quantityOfMember == 0) {
+                houseHoldService.deleteById(householdId);
+                Optional<ApartmentOwner> activeOwner = apartmentOwnerRepository.findByApartmentIdAndStatus(apartmentId, UseStatus.ACTIVE);
+                if (activeOwner.isPresent()) {
+                    apartment.setStatus(ApartmentStatus.OWNER_NOT_OCCUPIED);
+                } else {
+                    apartment.setStatus(ApartmentStatus.AVAILABLE);
+                }
+                apartmentRepository.save(apartment);
+            } else {
+                houseHoldService.reduceMember(household.getId());
+            }
+        }
+
+        if (resident.getApartment() != null && resident.getApartment().getId().equals(apartmentId)) {
+            resident.setApartment(null);
+        }
+        resident.setMoveOutDate(LocalDate.now());
+        residentRepository.save(resident);
+
+        return residentMapper.toDto(resident);
     }
 }

@@ -17,4 +17,6 @@ public class ChangeOwnerDTO {
 
     Long newResidentId;
 
+    String status;
+
 }

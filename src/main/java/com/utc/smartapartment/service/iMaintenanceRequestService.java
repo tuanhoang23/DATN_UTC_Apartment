@@ -18,4 +18,5 @@ public interface iMaintenanceRequestService {
     MaintenanceRequestDTO reject(Long id);
     MaintenanceRequestDTO startProgress(Long id);
     MaintenanceRequestDTO complete(Long id);
+    void delete(Long id);
 }

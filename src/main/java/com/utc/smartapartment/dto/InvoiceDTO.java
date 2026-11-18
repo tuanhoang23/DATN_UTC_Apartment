@@ -24,6 +24,7 @@ public class InvoiceDTO {
      BigDecimal electricityFee;
      BigDecimal waterFee;
      BigDecimal parkingFee;
+     BigDecimal facilityFee;
      BigDecimal otherFee;
      BigDecimal totalAmount;
      LocalDate dueDate;

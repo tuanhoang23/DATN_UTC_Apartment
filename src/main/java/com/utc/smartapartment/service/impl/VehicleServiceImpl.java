@@ -1,51 +1,236 @@
 package com.utc.smartapartment.service.impl;
 
+import com.utc.smartapartment.Enum.VehicleStatus;
+import com.utc.smartapartment.Enum.VehicleType;
+import com.utc.smartapartment.dto.VehicleDTO;
+import com.utc.smartapartment.entity.Resident;
+import com.utc.smartapartment.entity.Users;
 import com.utc.smartapartment.entity.Vehicle;
+import com.utc.smartapartment.exception.BadRequestException;
+import com.utc.smartapartment.exception.ResourceNotFoundException;
+import com.utc.smartapartment.mapper.VehicleMapper;
+import com.utc.smartapartment.repository.ResidentRepository;
 import com.utc.smartapartment.repository.VehicleRepository;
+import com.utc.smartapartment.service.iUserService;
 import com.utc.smartapartment.service.iVehicleService;
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.experimental.NonFinal;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE , makeFinal = true)
 public class VehicleServiceImpl implements iVehicleService {
-    private final VehicleRepository vehicleRepository;
+    VehicleRepository vehicleRepository;
+    ResidentRepository residentRepository;
+    VehicleMapper vehicleMapper;
+    iUserService userService;
 
+    @NonFinal
+    @Value("${apartment.pricing.parking-fee.car:1200000}")
+    BigDecimal carParkingFee;
+
+    @NonFinal
+    @Value("${apartment.pricing.parking-fee.motorbike:100000}")
+    BigDecimal motorbikeParkingFee;
+
+    @NonFinal
+    @Value("${apartment.pricing.parking-fee.electric-bike:50000}")
+    BigDecimal electricBikeParkingFee;
+
+    @NonFinal
+    @Value("${apartment.pricing.parking-fee.bicycle:50000}")
+    BigDecimal bicycleParkingFee;
+
+
+    @PreAuthorize("hasRole('RESIDENT')")
+    @Transactional
     @Override
-    public List<Vehicle> findAll() {
-        return vehicleRepository.findAll();
+    public VehicleDTO registerVehicle(VehicleDTO dto) {
+        Users users = userService.getCurrentUser();
+        Resident resident = residentRepository.findByUserId(users.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Tài khoản chưa được liên kết với hồ sơ cư dân"));
+
+        validateLicensePlate(dto.getLicensePlate(), null);
+
+        Vehicle vehicle = vehicleMapper.toEntity(dto);
+        vehicle.setResident(resident);
+        vehicle.setLicensePlate(formatPlate(dto.getLicensePlate()));
+        vehicle.setStatus(dto.getStatus() != null ? dto.getStatus() : VehicleStatus.PENDING);
+        vehicle.setRegisteredAt(LocalDateTime.now());
+
+        Vehicle saved = vehicleRepository.save(vehicle);
+        return vehicleMapper.toDto(saved);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
-    public Optional<Vehicle> findById(Long id) {
-        return vehicleRepository.findById(id);
+    public VehicleDTO createByAdmin(VehicleDTO dto) {
+        if(dto.getResidentId() == null){
+            throw new BadRequestException("Vui lòng chọn cư dân đăng kí xe");
+        }
+
+        Resident resident = residentRepository.findById(dto.getResidentId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cư dân có ID: " + dto.getResidentId()));
+
+        validateLicensePlate(dto.getLicensePlate(),null);
+        Vehicle vehicle = vehicleMapper.toEntity(dto);
+        vehicle.setResident(resident);
+        vehicle.setLicensePlate(formatPlate(dto.getLicensePlate()));
+        vehicle.setStatus(dto.getStatus() != null ? dto.getStatus() : VehicleStatus.ACTIVE);
+        vehicle.setRegisteredAt(LocalDateTime.now());
+
+        Vehicle saved = vehicleRepository.save(vehicle);
+        return vehicleMapper.toDto(saved);
     }
 
+
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
-    public Optional<Vehicle> findByLicensePlate(String licensePlate) {
-        return vehicleRepository.findByLicensePlate(licensePlate);
+    public VehicleDTO update(Long id, VehicleDTO dto) {
+        Vehicle vehicle = vehicleRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phương tiện có ID: " + id));
+
+        if (dto.getLicensePlate() != null) {
+            validateLicensePlate(dto.getLicensePlate(), id);
+            vehicle.setLicensePlate(formatPlate(dto.getLicensePlate()));
+        }
+        if (dto.getVehicleType() != null) vehicle.setVehicleType(dto.getVehicleType());
+        if (dto.getBrand() != null) vehicle.setBrand(dto.getBrand());
+        if (dto.getColor() != null) vehicle.setColor(dto.getColor());
+        if (dto.getStatus() != null) vehicle.setStatus(dto.getStatus());
+
+        // if đổi chủ xe sang cư dân khác
+        if (dto.getResidentId() != null && !dto.getResidentId().equals(vehicle.getResident().getId())) {
+            Resident newResident = residentRepository.findById(dto.getResidentId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cư dân mới có ID: " + dto.getResidentId()));
+            vehicle.setResident(newResident);
+        }
+        Vehicle updated = vehicleRepository.save(vehicle);
+        return vehicleMapper.toDto(updated);
     }
 
+    @PreAuthorize("hasRole('RESIDENT')")
     @Override
-    public boolean existsByLicensePlate(String licensePlate) {
-        return vehicleRepository.existsByLicensePlate(licensePlate);
+    @Transactional(readOnly = true)
+    public VehicleDTO getById(Long id) {
+        Users currentUser = userService.getCurrentUser();
+        Vehicle vehicle = vehicleRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phương tiện có ID: " + id));
+
+        boolean isAdmin = currentUser.getRole().getName().equals("ADMIN");
+
+        boolean isOwner = vehicle.getResident().getUser() != null
+                && vehicle.getResident().getUser().getId().equals(currentUser.getId());
+        if (!isAdmin && !isOwner) {
+            throw new org.springframework.security.access.AccessDeniedException("Bạn không có quyền xem thông tin phương tiện này");
+        }
+        return vehicleMapper.toDto(vehicle);
     }
 
+    @PreAuthorize("hasRole('RESIDENT')")
     @Override
-    public List<Vehicle> findByResidentId(Long residentId) {
-        return vehicleRepository.findByResidentId(residentId);
+    @Transactional(readOnly = true)
+    public List<VehicleDTO> getMyVehicles() {
+        Users users = userService.getCurrentUser();
+        Resident resident = residentRepository.findByUserId(users.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Tài khoản chưa được liên kết với cư dân"));
+
+        List<Vehicle> vehicles = vehicleRepository.findByResidentId(resident.getId());
+
+        return vehicles.stream().map(vehicleMapper::toDto).toList();
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT')")
     @Override
-    public Vehicle save(Vehicle vehicle) {
-        return vehicleRepository.save(vehicle);
+    @Transactional(readOnly = true)
+    public List<VehicleDTO> getByApartmentId(Long apartmentId) {
+        List<Vehicle> list = vehicleRepository.findByApartmentId(apartmentId);
+        return list.stream().map(vehicleMapper::toDto).toList();
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
-    public void deleteById(Long id) {
+    @Transactional(readOnly = true)
+    public Page<VehicleDTO> getAllVehicles(String keyword, VehicleType vehicleType, VehicleStatus  status, Long apartmentId, Pageable pageable) {
+        String cleanKeyword = (keyword != null && !keyword.trim().isEmpty()) ? keyword.trim() : null;
+        Page<Vehicle> page = vehicleRepository.searchVehicles(cleanKeyword, vehicleType, status, apartmentId, pageable);
+        return page.map(vehicleMapper::toDto);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Override
+    @Transactional
+    public void changeStatus(Long id, VehicleStatus status) {
+        if (status == null) {
+            throw new BadRequestException("Trạng thái không được để trống");
+        }
+        Vehicle vehicle = vehicleRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phương tiện có ID: " + id));
+        vehicle.setStatus(status);
+        vehicleRepository.save(vehicle);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Override
+    @Transactional
+    public void delete(Long id) {
+        if (!vehicleRepository.existsById(id)) {
+            throw new ResourceNotFoundException("Không tìm thấy phương tiện có ID: " + id);
+        }
         vehicleRepository.deleteById(id);
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT')")
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal calculateMonthlyParkingFee(Long apartmentId) {
+        List<Vehicle> vehicles = vehicleRepository.findByApartmentId(apartmentId);
+        BigDecimal total = BigDecimal.ZERO;
+        for (Vehicle v : vehicles) {
+            if (v.getStatus() == VehicleStatus.ACTIVE && v.getVehicleType() != null) {
+                switch (v.getVehicleType()) {
+                    case CAR -> total = total.add(carParkingFee != null ? carParkingFee : BigDecimal.valueOf(1200000));
+                    case MOTORBIKE -> total = total.add(motorbikeParkingFee != null ? motorbikeParkingFee : BigDecimal.valueOf(100000));
+                    case ELECTRIC_BIKE -> total = total.add(electricBikeParkingFee != null ? electricBikeParkingFee : BigDecimal.valueOf(50000));
+                    case BICYCLE -> total = total.add(bicycleParkingFee != null ? bicycleParkingFee : BigDecimal.valueOf(50000));
+                    default -> total = total.add(motorbikeParkingFee != null ? motorbikeParkingFee : BigDecimal.valueOf(100000));
+                }
+            }
+        }
+        return total;
+    }
+
+
+    private String formatPlate(String plate) {
+        return plate == null ? "" : plate.trim().toUpperCase().replaceAll("\\s+", "");
+    }
+    private void validateLicensePlate(String licensePlate, Long currentVehicleId) {
+        if (licensePlate == null || licensePlate.trim().isEmpty()) {
+            throw new BadRequestException("Biển số xe không được để trống");
+        }
+        String plate = formatPlate(licensePlate);
+        if (currentVehicleId == null) {
+            if (vehicleRepository.existsByLicensePlate(plate)) {
+                throw new BadRequestException("Biển số xe '" + plate + "' đã tồn tại trong hệ thống");
+            }
+        } else {
+
+            if (vehicleRepository.existsByLicensePlateAndIdNot(plate, currentVehicleId)) {
+                throw new BadRequestException("Biển số xe '" + plate + "' đã thuộc về một phương tiện khác");
+            }
+        }
     }
 }

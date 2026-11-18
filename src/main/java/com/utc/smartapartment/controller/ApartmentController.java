@@ -4,6 +4,7 @@ package com.utc.smartapartment.controller;
 import com.utc.smartapartment.ApiResponse.ApiResponse;
 import com.utc.smartapartment.Enum.ApartmentStatus;
 import com.utc.smartapartment.dto.ApartmentDTO;
+import com.utc.smartapartment.dto.MyApartmentDTO;
 import com.utc.smartapartment.dto.ApartmentOwnerDTO;
 import com.utc.smartapartment.dto.request.AddOwnerDTO;
 import com.utc.smartapartment.dto.request.ChangeOwnerDTO;
@@ -63,7 +64,7 @@ public class ApartmentController {
             @RequestParam(defaultValue = "10") int size
     ) {
         int safePage = Math.max(page, 0);
-        int safeSize = Math.max(1, Math.min(size, 100));
+        int safeSize = Math.max(1, Math.min(size, 500));
 
         Pageable pageable = PageRequest.of(safePage, safeSize);
 
@@ -82,6 +83,21 @@ public class ApartmentController {
         return ResponseEntity
                 .status(HttpStatus.OK)
                 .body(apartmentService.findById(id));
+    }
+
+    @GetMapping("/by-building/{buildingId}")
+    public ResponseEntity<List<ApartmentDTO>> getByBuildingId(@PathVariable("buildingId") Long buildingId) {
+        return ResponseEntity.ok(apartmentService.findByBuildingId(buildingId));
+    }
+
+    @GetMapping("/my-apartments")
+    public ResponseEntity<ApiResponse<List<MyApartmentDTO>>> getMyApartments() {
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        "Lấy danh sách căn hộ của cư dân thành công",
+                        apartmentService.getMyApartments()
+                )
+        );
     }
 
     @PutMapping("/update/{id}")
@@ -119,8 +135,6 @@ public class ApartmentController {
     }
 
 
-
-
     @DeleteMapping("/delete/{id}")
     public ResponseEntity<ApiResponse<String>> delete(@PathVariable("id") Long id) throws BadRequestException {
         apartmentService.deleteById(id);
@@ -131,5 +145,4 @@ public class ApartmentController {
                 )
         );
     }
-
 }

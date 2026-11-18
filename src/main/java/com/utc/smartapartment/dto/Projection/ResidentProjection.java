@@ -33,4 +33,8 @@ public interface ResidentProjection {
     String getResidenceType();
 
     LocalDateTime getCreatedAt();
+
+    Boolean getIsHead();
+
+    String getRelationship();
 }

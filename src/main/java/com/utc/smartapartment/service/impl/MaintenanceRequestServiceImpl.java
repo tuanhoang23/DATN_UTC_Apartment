@@ -10,6 +10,7 @@ import com.utc.smartapartment.entity.Users;
 import com.utc.smartapartment.exception.BadRequestException;
 import com.utc.smartapartment.exception.ResourceNotFoundException;
 import com.utc.smartapartment.mapper.MaintenanceRequestMapper;
+import com.utc.smartapartment.repository.ApartmentRepository;
 import com.utc.smartapartment.repository.MaintenanceRequestRepository;
 import com.utc.smartapartment.repository.ResidentRepository;
 import com.utc.smartapartment.service.iMaintenanceRequestService;
@@ -36,28 +37,39 @@ public class MaintenanceRequestServiceImpl implements iMaintenanceRequestService
       MaintenanceRequestMapper maintenanceRequestMapper;
       iUserService userService;
       ResidentRepository residentRepository;
+      ApartmentRepository apartmentRepository;
       iNotificationService notificationService;
 
-    @PreAuthorize("hasRole('RESIDENT')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT')")
     @Transactional
     @Override
     public MaintenanceRequestDTO create(MaintenanceRequestDTO dto) {
         Users currentUser = userService.getCurrentUser();
+        boolean isAdmin = currentUser.getRole() != null && "ADMIN".equalsIgnoreCase(currentUser.getRole().getName());
 
-        Resident resident = residentRepository
-                .findByUserId(currentUser.getId())
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Tài khoản chưa liên kết với cư dân"
-                        )
+        Apartment apartment;
+        if (isAdmin) {
+            if (dto.getApartmentId() == null) {
+                throw new BadRequestException("Vui lòng chọn căn hộ cần bảo trì / sửa chữa");
+            }
+            apartment = apartmentRepository.findById(dto.getApartmentId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy căn hộ có ID: " + dto.getApartmentId()));
+        } else {
+            Resident resident = residentRepository
+                    .findByUserId(currentUser.getId())
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException(
+                                    "Tài khoản chưa liên kết với cư dân"
+                            )
+                    );
+
+            apartment = resident.getApartment();
+
+            if (apartment == null) {
+                throw new BadRequestException(
+                        "Cư dân hiện chưa thuộc căn hộ nào"
                 );
-
-        Apartment apartment = resident.getApartment();
-
-        if (apartment == null) {
-            throw new BadRequestException(
-                    "Cư dân hiện chưa thuộc căn hộ nào"
-            );
+            }
         }
 
         MaintenanceRequest request =
@@ -308,5 +320,14 @@ public class MaintenanceRequestServiceImpl implements iMaintenanceRequestService
         );
 
         return maintenanceRequestMapper.toDto(saved);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    @Override
+    public void delete(Long id) {
+        MaintenanceRequest request = maintenanceRequestRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu sửa chữa"));
+        maintenanceRequestRepository.delete(request);
     }
 }

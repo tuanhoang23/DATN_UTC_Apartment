@@ -24,4 +24,5 @@ public class ApartmentDTO {
      LocalDateTime createdAt;
      Long id;
      String ownerName;
+     Integer memberCount;
 }

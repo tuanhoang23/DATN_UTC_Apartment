@@ -2,9 +2,12 @@ package com.utc.smartapartment.service.impl;
 
 import com.utc.smartapartment.Enum.InvoiceStatus;
 import com.utc.smartapartment.Enum.PaymentStatus;
+import com.utc.smartapartment.dto.BatchInvoiceRequestDTO;
 import com.utc.smartapartment.dto.ConfirmPaymentDTO;
 import com.utc.smartapartment.dto.InvoiceDTO;
 import com.utc.smartapartment.dto.PaymentDTO;
+import com.utc.smartapartment.dto.respone.BatchInvoiceItemResultDTO;
+import com.utc.smartapartment.dto.respone.BatchInvoiceResponseDTO;
 import com.utc.smartapartment.dto.respone.InvoiceResponeDTO;
 import com.utc.smartapartment.dto.respone.QrPaymentResponse;
 import com.utc.smartapartment.entity.*;
@@ -13,6 +16,7 @@ import com.utc.smartapartment.mapper.InvoiceMapper;
 import com.utc.smartapartment.mapper.PaymentMapper;
 import com.utc.smartapartment.repository.*;
 import com.utc.smartapartment.service.iInvoiceService;
+import com.utc.smartapartment.service.iVehicleService;
 import com.utc.smartapartment.service.iVietQrService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -27,12 +31,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
-@FieldDefaults(level = AccessLevel.PRIVATE , makeFinal = true)
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class InvoiceServiceImpl implements iInvoiceService {
     InvoiceRepository invoiceRepository;
     ApartmentRepository apartmentRepository;
@@ -42,6 +47,9 @@ public class InvoiceServiceImpl implements iInvoiceService {
     PaymentRepository paymentRepository;
     iVietQrService vietQRService;
     PaymentMapper paymentMapper;
+    iVehicleService vehicleService;
+    FacilityBookingRepository facilityBookingRepository;
+    com.utc.smartapartment.service.iExtraFeeService extraFeeService;
 
     @NonFinal
     @Value("${vietqr.bank-code}")
@@ -54,6 +62,10 @@ public class InvoiceServiceImpl implements iInvoiceService {
     @NonFinal
     @Value("${vietqr.account-name}")
     private String accountName;
+
+    @NonFinal
+    @Value("${apartment.pricing.service-fee-per-m2:10000}")
+    private BigDecimal defaultServiceFeeRate;
 
 
     @Override
@@ -76,7 +88,6 @@ public class InvoiceServiceImpl implements iInvoiceService {
 
     @Override
     public List<InvoiceDTO> findByApartmentId(Long apartmentId) {
-
         List<Invoice> invoiceList = invoiceRepository.findByApartmentId(apartmentId);
         return invoiceList.stream().map(invoiceMapper::toDto).toList();
     }
@@ -157,29 +168,52 @@ public class InvoiceServiceImpl implements iInvoiceService {
 
         Long idFindRecord = invoice.getApartmentId();
 
-        // 1. Tiền điện: Nếu có bản ghi thì lấy số tiền, nếu không có thì mặc định = 0
-        BigDecimal electricityFee = electricityRecordRepository
-                .findByApartmentIdAndReadingMonthBetween(idFindRecord, startDate, endDate)
-                .map(ElectricityRecord::getTotalAmount)
-                .orElse(invoice.getElectricityFee() != null ? invoice.getElectricityFee() : BigDecimal.ZERO);
+        // 1. Tiền điện: Lấy theo dữ liệu truyền lên (mặc định = 0 nếu không áp dụng)
+        BigDecimal electricityFee = invoice.getElectricityFee() != null ? invoice.getElectricityFee() : BigDecimal.ZERO;
 
+        // 2. Tiền nước: Lấy theo dữ liệu truyền lên (mặc định = 0 nếu không áp dụng)
+        BigDecimal waterFee = invoice.getWaterFee() != null ? invoice.getWaterFee() : BigDecimal.ZERO;
 
-        // 2. Tiền nước: Tương tự, nếu không có bản ghi thì mặc định = 0
-        BigDecimal waterFee = waterRecordRepository
-                .findByApartmentIdAndReadingMonthBetween(idFindRecord, startDate, endDate)
-                .map(WaterRecord::getTotalAmount)
-                .orElse(invoice.getWaterFee() != null ? invoice.getWaterFee() : BigDecimal.ZERO);
+        // 3. Phí dịch vụ: Nếu người dùng không nhập tay, tự động tính = diện tích * đơn giá m2
+        BigDecimal serviceFee = invoice.getServiceFee();
+        if (serviceFee == null) {
+            BigDecimal area = apartment.getArea() != null ? apartment.getArea() : BigDecimal.ZERO;
+            BigDecimal rate = defaultServiceFeeRate != null ? defaultServiceFeeRate : BigDecimal.valueOf(10000);
+            serviceFee = area.multiply(rate);
+        }
 
-        BigDecimal serviceFee = invoice.getServiceFee() != null ? invoice.getServiceFee() : BigDecimal.ZERO;
+        // 4. Phí gửi xe: Nếu người dùng không nhập tay, tự động tính từ danh sách xe của căn hộ
+        BigDecimal parkingFee = invoice.getParkingFee();
+        if (parkingFee == null) {
+            parkingFee = vehicleService.calculateMonthlyParkingFee(apartment.getId());
+        }
+        if (parkingFee == null) {
+            parkingFee = BigDecimal.ZERO;
+        }
 
-        BigDecimal parkingFee = invoice.getParkingFee() != null ? invoice.getParkingFee() : BigDecimal.ZERO;
+        // 5. Phí tiện ích: Nếu người dùng không nhập tay, tự động gom từ các lượt đặt sân/tiện ích trong tháng
+        BigDecimal facilityFee = invoice.getFacilityFee();
+        if (facilityFee == null) {
+            facilityFee = facilityBookingRepository.calculateTotalFacilityFeeByApartmentAndMonth(idFindRecord, startDate, endDate);
+        }
+        if (facilityFee == null) {
+            facilityFee = BigDecimal.ZERO;
+        }
 
-        BigDecimal otherFee = invoice.getOtherFee() != null ? invoice.getOtherFee() : BigDecimal.ZERO;
+        // 6. Phí khác: Nếu người dùng không chỉ định, tự động gom từ bảng chi phí phát sinh (ExtraFee)
+        BigDecimal otherFee = invoice.getOtherFee();
+        if (otherFee == null) {
+            otherFee = extraFeeService.calculatePendingFee(idFindRecord, invoice.getBillingMonth().toString());
+        }
+        if (otherFee == null) {
+            otherFee = BigDecimal.ZERO;
+        }
 
         BigDecimal totalAmount = serviceFee
                 .add(electricityFee)
                 .add(waterFee)
                 .add(parkingFee)
+                .add(facilityFee)
                 .add(otherFee);
 
         Invoice invoiceRecord = new Invoice();
@@ -189,9 +223,10 @@ public class InvoiceServiceImpl implements iInvoiceService {
         invoiceRecord.setElectricityFee(electricityFee);
         invoiceRecord.setWaterFee(waterFee);
         invoiceRecord.setParkingFee(parkingFee);
+        invoiceRecord.setFacilityFee(facilityFee);
         invoiceRecord.setOtherFee(otherFee);
         invoiceRecord.setTotalAmount(totalAmount);
-        invoiceRecord.setDueDate(invoiceRecord.getBillingMonth().plusDays(15));
+        invoiceRecord.setDueDate(invoice.getDueDate() != null ? invoice.getDueDate() : invoiceRecord.getBillingMonth().plusDays(15));
         invoiceRecord.setStatus(InvoiceStatus.UNPAID);
 
         invoiceRecord.setInvoiceCode(
@@ -201,10 +236,163 @@ public class InvoiceServiceImpl implements iInvoiceService {
                 )
         );
 
-        Invoice savedInvoice =
-                invoiceRepository.save(invoiceRecord);
+        Invoice savedInvoice = invoiceRepository.save(invoiceRecord);
+
+        // Đánh dấu các khoản phí phát sinh của căn hộ trong tháng đã được đưa vào hóa đơn (BILLED)
+        extraFeeService.markAsBilled(idFindRecord, startDate, endDate, savedInvoice);
 
         return invoiceMapper.toDto(savedInvoice);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    @Override
+    public BatchInvoiceResponseDTO generateBatchInvoices(BatchInvoiceRequestDTO request) {
+        if (request == null || request.getBillingMonth() == null) {
+            throw new BusinessException("Tháng lập hóa đơn không được để trống");
+        }
+
+        LocalDate billingMonth = request.getBillingMonth();
+        LocalDate startDate = billingMonth.withDayOfMonth(1);
+        LocalDate endDate = billingMonth.withDayOfMonth(billingMonth.lengthOfMonth());
+
+        BigDecimal serviceFeeRate = request.getServiceFeeRate() != null
+                ? request.getServiceFeeRate()
+                : (defaultServiceFeeRate != null ? defaultServiceFeeRate : BigDecimal.valueOf(10000));
+
+        LocalDate dueDate = request.getDueDate() != null
+                ? request.getDueDate()
+                : billingMonth.plusDays(15);
+
+        List<Apartment> apartments;
+        if (request.getBuildingId() != null) {
+            apartments = apartmentRepository.findByFloorBuildingId(request.getBuildingId());
+        } else {
+            apartments = apartmentRepository.findAll();
+        }
+
+        List<BatchInvoiceItemResultDTO> details = new ArrayList<>();
+        List<String> errors = new ArrayList<>();
+        int successCount = 0;
+        int skippedCount = 0;
+        int failedCount = 0;
+
+        for (Apartment apartment : apartments) {
+            try {
+                Long aptId = apartment.getId();
+                Optional<Invoice> existingOpt = invoiceRepository.findByApartmentIdAndBillingMonth(aptId, billingMonth);
+
+                if (existingOpt.isPresent()) {
+                    if (!Boolean.TRUE.equals(request.getOverrideExisting())) {
+                        skippedCount++;
+                        details.add(BatchInvoiceItemResultDTO.builder()
+                                .apartmentId(aptId)
+                                .apartmentCode(apartment.getApartmentCode())
+                                .invoiceId(existingOpt.get().getId())
+                                .invoiceCode(existingOpt.get().getInvoiceCode())
+                                .totalAmount(existingOpt.get().getTotalAmount())
+                                .status("SKIPPED")
+                                .message("Căn hộ đã có hóa đơn trong tháng này")
+                                .build());
+                        continue;
+                    }
+                }
+
+                // 1. Tiền điện
+                BigDecimal electricityFee = electricityRecordRepository
+                        .findByApartmentIdAndReadingMonthBetween(aptId, startDate, endDate)
+                        .map(ElectricityRecord::getTotalAmount)
+                        .orElse(BigDecimal.ZERO);
+
+                // 2. Tiền nước
+                BigDecimal waterFee = waterRecordRepository
+                        .findByApartmentIdAndReadingMonthBetween(aptId, startDate, endDate)
+                        .map(WaterRecord::getTotalAmount)
+                        .orElse(BigDecimal.ZERO);
+
+                // 3. Phí dịch vụ = diện tích * đơn giá
+                BigDecimal area = apartment.getArea() != null ? apartment.getArea() : BigDecimal.ZERO;
+                BigDecimal serviceFee = area.multiply(serviceFeeRate);
+
+                // 4. Phí gửi xe từ VehicleService
+                BigDecimal parkingFee = vehicleService.calculateMonthlyParkingFee(aptId);
+                if (parkingFee == null) {
+                    parkingFee = BigDecimal.ZERO;
+                }
+
+                // 5. Phí tiện ích từ FacilityBookingRepository
+                BigDecimal facilityFee = facilityBookingRepository.calculateTotalFacilityFeeByApartmentAndMonth(aptId, startDate, endDate);
+                if (facilityFee == null) {
+                    facilityFee = BigDecimal.ZERO;
+                }
+
+                // 6. Phí khác: Tự động gom từ bảng ExtraFee (các khoản chờ thu trong tháng)
+                BigDecimal otherFee = extraFeeService.calculatePendingFee(aptId, billingMonth.toString());
+                if (otherFee == null) {
+                    otherFee = BigDecimal.ZERO;
+                }
+
+                BigDecimal totalAmount = serviceFee
+                        .add(electricityFee)
+                        .add(waterFee)
+                        .add(parkingFee)
+                        .add(facilityFee)
+                        .add(otherFee);
+
+                Invoice invoiceRecord = existingOpt.orElseGet(Invoice::new);
+                invoiceRecord.setApartment(apartment);
+                invoiceRecord.setBillingMonth(billingMonth);
+                invoiceRecord.setServiceFee(serviceFee);
+                invoiceRecord.setElectricityFee(electricityFee);
+                invoiceRecord.setWaterFee(waterFee);
+                invoiceRecord.setParkingFee(parkingFee);
+                invoiceRecord.setFacilityFee(facilityFee);
+                invoiceRecord.setOtherFee(otherFee);
+                invoiceRecord.setTotalAmount(totalAmount);
+                invoiceRecord.setDueDate(dueDate);
+                if (invoiceRecord.getStatus() == null) {
+                    invoiceRecord.setStatus(InvoiceStatus.UNPAID);
+                }
+                if (invoiceRecord.getInvoiceCode() == null) {
+                    invoiceRecord.setInvoiceCode(generateInvoiceCode(aptId, billingMonth));
+                }
+
+                Invoice saved = invoiceRepository.save(invoiceRecord);
+
+                // Tự động đánh dấu các khoản phát sinh đã đưa vào hóa đơn hàng loạt
+                extraFeeService.markAsBilled(aptId, startDate, endDate, saved);
+
+                successCount++;
+                details.add(BatchInvoiceItemResultDTO.builder()
+                        .apartmentId(aptId)
+                        .apartmentCode(apartment.getApartmentCode())
+                        .invoiceId(saved.getId())
+                        .invoiceCode(saved.getInvoiceCode())
+                        .totalAmount(saved.getTotalAmount())
+                        .status(existingOpt.isPresent() ? "UPDATED" : "CREATED")
+                        .message(existingOpt.isPresent() ? "Cập nhật hóa đơn thành công" : "Tạo mới hóa đơn thành công")
+                        .build());
+            } catch (Exception ex) {
+                failedCount++;
+                errors.add("Căn hộ " + apartment.getApartmentCode() + " lỗi: " + ex.getMessage());
+                details.add(BatchInvoiceItemResultDTO.builder()
+                        .apartmentId(apartment.getId())
+                        .apartmentCode(apartment.getApartmentCode())
+                        .status("FAILED")
+                        .message(ex.getMessage())
+                        .build());
+            }
+        }
+
+        return BatchInvoiceResponseDTO.builder()
+                .billingMonth(billingMonth)
+                .totalApartments(apartments.size())
+                .successCount(successCount)
+                .skippedCount(skippedCount)
+                .failedCount(failedCount)
+                .details(details)
+                .errors(errors)
+                .build();
     }
 
 
@@ -220,17 +408,14 @@ public class InvoiceServiceImpl implements iInvoiceService {
                                 )
                         );
 
-
         BigDecimal paidAmount =
                 calculatePaidAmount(invoiceId);
-
 
         BigDecimal remainingAmount =
                 calculateRemainingAmount(
                         invoice,
                         paidAmount
                 );
-
 
         if (remainingAmount.compareTo(
                 BigDecimal.ZERO) <= 0) {
@@ -244,17 +429,14 @@ public class InvoiceServiceImpl implements iInvoiceService {
             );
         }
 
-
         String transferContent =
                 "TT " + invoice.getInvoiceCode();
-
 
         String qrCode =
                 vietQRService.generateQrUrl(
                         remainingAmount,
                         transferContent
                 );
-
 
         QrPaymentResponse dto =
                 new QrPaymentResponse();
@@ -313,7 +495,6 @@ public class InvoiceServiceImpl implements iInvoiceService {
                         new BadRequestException("Không tìm thấy hóa đơn")
                 );
 
-
         if (invoice.getStatus() == InvoiceStatus.PAID) {
             throw new BadRequestException(
                     "Hóa đơn đã được thanh toán"
@@ -338,13 +519,11 @@ public class InvoiceServiceImpl implements iInvoiceService {
                 invoice.getTotalAmount()
                         .subtract(paidAmount);
 
-
         if (dto.getAmount().compareTo(remainingAmount) > 0) {
             throw new BadRequestException(
                     "Số tiền thanh toán vượt quá số tiền còn lại"
             );
         }
-
 
         Payment payment = new Payment();
 
@@ -357,17 +536,12 @@ public class InvoiceServiceImpl implements iInvoiceService {
 
         paymentRepository.save(payment);
 
-
         BigDecimal newPaidAmount =
                 paidAmount.add(dto.getAmount());
 
-
         if (newPaidAmount.compareTo(invoice.getTotalAmount()) >= 0) {
-
             invoice.setStatus(InvoiceStatus.PAID);
-
         } else {
-
             invoice.setStatus(InvoiceStatus.PARTIALLY_PAID);
         }
 
@@ -375,8 +549,6 @@ public class InvoiceServiceImpl implements iInvoiceService {
 
         return paymentMapper.toDto(payment);
     }
-
-
 
     @Transactional
     @Override
@@ -391,11 +563,50 @@ public class InvoiceServiceImpl implements iInvoiceService {
                 invoice.getElectricityFee(),
                 invoice.getWaterFee(),
                 invoice.getParkingFee(),
+                invoice.getFacilityFee(),
                 invoice.getOtherFee()
         ).filter(java.util.Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
         invoice.setTotalAmount(total);
 
         return invoiceMapper.toDto(invoiceRepository.save(invoice));
+    }
+
+    @Override
+    public BigDecimal calculateFacilityFee(Long apartmentId, String billingMonth) {
+        if (apartmentId == null) {
+            return BigDecimal.ZERO;
+        }
+
+        LocalDate monthDate;
+        try {
+            if (billingMonth != null && !billingMonth.isBlank()) {
+                String cleanMonth = billingMonth.trim();
+                if (cleanMonth.length() == 7) {
+                    monthDate = LocalDate.parse(cleanMonth + "-01");
+                } else if (cleanMonth.contains("/")) {
+                    String[] parts = cleanMonth.split("/");
+                    if (parts.length >= 2) {
+                        monthDate = LocalDate.of(Integer.parseInt(parts[1]), Integer.parseInt(parts[0]), 1);
+                    } else {
+                        monthDate = LocalDate.now();
+                    }
+                } else {
+                    monthDate = LocalDate.parse(cleanMonth);
+                }
+            } else {
+                monthDate = LocalDate.now();
+            }
+        } catch (Exception e) {
+            monthDate = LocalDate.now();
+        }
+
+        LocalDate startDate = monthDate.withDayOfMonth(1);
+        LocalDate endDate = monthDate.withDayOfMonth(monthDate.lengthOfMonth());
+
+        BigDecimal fee = facilityBookingRepository.calculateTotalFacilityFeeByApartmentAndMonth(
+                apartmentId, startDate, endDate
+        );
+        return fee != null ? fee : BigDecimal.ZERO;
     }
 
     private String generateInvoiceCode(

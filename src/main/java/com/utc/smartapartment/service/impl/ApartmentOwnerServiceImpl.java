@@ -94,18 +94,36 @@ public class ApartmentOwnerServiceImpl implements iApartmentOwnerService {
             );
         }
         
-        ApartmentOwner apartmentOwner = new ApartmentOwner();
+        ApartmentStatus targetStatus = ApartmentStatus.OWNER_OCCUPIED;
+        if (dto.getStatus() != null && !dto.getStatus().isBlank()) {
+            try {
+                targetStatus = ApartmentStatus.valueOf(dto.getStatus().trim().toUpperCase());
+            } catch (IllegalArgumentException ignored) {
+                targetStatus = ApartmentStatus.OWNER_OCCUPIED;
+            }
+        }
 
+        ApartmentOwner apartmentOwner = new ApartmentOwner();
         apartmentOwner.setApartment(apartment);
         apartmentOwner.setResident(resident);
         apartmentOwner.setCreatedAt(LocalDateTime.now());
         apartmentOwner.setStartDate(LocalDate.now());
-        apartmentOwner.setResident(resident);
-        apartmentOwner.setApartment(apartment);
+        apartmentOwner.setStatus(UseStatus.ACTIVE);
 
-        apartment.setStatus(ApartmentStatus.OWNER_NOT_OCCUPIED);
+        apartment.setStatus(targetStatus);
+        apartmentRepository.save(apartment);
 
         ApartmentOwner ownerSave = apartmentOwnerRepository.save(apartmentOwner);
+
+        // Chỉ tạo Hộ gia đình và thành viên cư trú nếu chủ sở hữu thực sự vào sinh sống (OWNER_OCCUPIED)
+        if (targetStatus == ApartmentStatus.OWNER_OCCUPIED) {
+            Optional<Household> existingHousehold = householdRepository.findByApartmentId(apartmentId);
+            if (existingHousehold.isEmpty()) {
+                householdService.addResidentToHousehold(apartmentId, resident);
+            }
+            resident.setApartment(apartment);
+            residentRepository.save(resident);
+        }
 
         return apartmentOwnerMapper.toDto(ownerSave);
 
@@ -168,6 +186,15 @@ public class ApartmentOwnerServiceImpl implements iApartmentOwnerService {
             householdService.changeHeadApartment(savedOwner);
         }else {
             householdService.changeHouseholdWhenNewOwnerOutside(savedOwner.getApartment(),savedOwner.getResident());
+        }
+
+        if (dto.getStatus() != null && !dto.getStatus().isBlank()) {
+            try {
+                ApartmentStatus targetStatus = ApartmentStatus.valueOf(dto.getStatus().trim().toUpperCase());
+                apartment.setStatus(targetStatus);
+                apartmentRepository.save(apartment);
+            } catch (IllegalArgumentException ignored) {
+            }
         }
 
         return apartmentOwnerMapper.toDto(savedOwner);

@@ -2,8 +2,8 @@ package com.utc.smartapartment.service.impl;
 
 import com.utc.smartapartment.Enum.ApartmentStatus;
 import com.utc.smartapartment.dto.ApartmentDTO;
-import com.utc.smartapartment.entity.Apartment;
-import com.utc.smartapartment.entity.Floor;
+import com.utc.smartapartment.dto.MyApartmentDTO;
+import com.utc.smartapartment.entity.*;
 import com.utc.smartapartment.exception.ResourceNotFoundException;
 import com.utc.smartapartment.mapper.ApartmentMapper;
 import com.utc.smartapartment.repository.ApartmentRepository;
@@ -18,9 +18,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -29,6 +27,9 @@ public class ApartmentServiceImpl implements iApartmentService {
     ApartmentRepository apartmentRepository;
     ApartmentMapper apartmentMapper;
     FloorRepository floorRepository;
+    com.utc.smartapartment.service.iUserService userService;
+    com.utc.smartapartment.repository.ResidentRepository residentRepository;
+    com.utc.smartapartment.repository.ApartmentOwnerRepository apartmentOwnerRepository;
 
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -47,6 +48,14 @@ public class ApartmentServiceImpl implements iApartmentService {
                         pageable
                 )
                 .map(apartmentMapper::toDto);
+    }
+
+    @Override
+    public List<ApartmentDTO> findByBuildingId(Long buildingId) {
+        return apartmentRepository.findCustomInfoByBuildingId(buildingId)
+                .stream()
+                .map(apartmentMapper::toDto)
+                .toList();
     }
 
 
@@ -147,6 +156,92 @@ public class ApartmentServiceImpl implements iApartmentService {
                 ));
         apartment.setStatus(status);
         return apartmentMapper.toDto(apartmentRepository.save(apartment));
+    }
 
+    @PreAuthorize("hasAnyRole('RESIDENT', 'ADMIN')")
+    @Transactional(readOnly = true)
+    @Override
+    public List<com.utc.smartapartment.dto.MyApartmentDTO> getMyApartments() {
+        Users currentUser = userService.getCurrentUser();
+        if (currentUser == null) {
+            return List.of();
+        }
+
+        Resident resident = residentRepository.findByUserId(currentUser.getId()).orElse(null);
+        if (resident == null) {
+            return List.of();
+        }
+
+        List<ApartmentOwner> owners = apartmentOwnerRepository.findByResidentId(resident.getId());
+        List<MyApartmentDTO> result = new ArrayList<>();
+        Set<Long> processedAptIds = new HashSet<>();
+
+        Long residingAptId = resident.getApartment() != null ? resident.getApartment().getId() : null;
+
+        // 1. Quét các căn hộ sở hữu từ bảng apartment_owners
+        for (ApartmentOwner ao : owners) {
+            if (ao.getStatus() != null && ao.getStatus().name().equalsIgnoreCase("INACTIVE")) {
+                continue;
+            }
+            Apartment apt = ao.getApartment();
+            if (apt == null || processedAptIds.contains(apt.getId())) {
+                continue;
+            }
+            processedAptIds.add(apt.getId());
+
+            boolean isLivingHere = (residingAptId != null && residingAptId.equals(apt.getId()))
+                    || (apt.getStatus() != null && apt.getStatus() == ApartmentStatus.OWNER_OCCUPIED);
+
+            String roleType = isLivingHere ? "RESIDING" : "RENTED_OUT";
+
+            Floor floor = apt.getFloor();
+            String buildingName = floor != null && floor.getBuilding() != null ? floor.getBuilding().getName() : "Chung cư";
+            Integer floorNum = floor != null ? floor.getFloorNumber() : null;
+
+            result.add(MyApartmentDTO.builder()
+                    .apartmentId(apt.getId())
+                    .apartmentCode(apt.getApartmentCode())
+                    .buildingName(buildingName)
+                    .floorNumber(floorNum)
+                    .area(apt.getArea())
+                    .numberOfRooms(apt.getNumberOfRooms())
+                    .status(apt.getStatus() != null ? apt.getStatus().name() : null)
+                    .description(apt.getDescription())
+                    .ownershipStatus(ao.getStatus() != null ? ao.getStatus().name() : "ACTIVE")
+                    .startDate(ao.getStartDate())
+                    .roleType(roleType)
+                    .isLivingHere(isLivingHere)
+                    .canManage(isLivingHere)
+                    .build());
+        }
+
+        // 2. Nếu căn hộ resident đang ở chưa có trong danh sách sở hữu (ví dụ thuê hoặc thành viên gia đình)
+        if (resident.getApartment() != null && !processedAptIds.contains(resident.getApartment().getId())) {
+            Apartment apt = resident.getApartment();
+            processedAptIds.add(apt.getId());
+            Floor floor = apt.getFloor();
+            String buildingName = floor != null && floor.getBuilding() != null ? floor.getBuilding().getName() : "Chung cư";
+            Integer floorNum = floor != null ? floor.getFloorNumber() : null;
+
+            result.add(0, MyApartmentDTO.builder()
+                    .apartmentId(apt.getId())
+                    .apartmentCode(apt.getApartmentCode())
+                    .buildingName(buildingName)
+                    .floorNumber(floorNum)
+                    .area(apt.getArea())
+                    .numberOfRooms(apt.getNumberOfRooms())
+                    .status(apt.getStatus() != null ? apt.getStatus().name() : null)
+                    .description(apt.getDescription())
+                    .ownershipStatus("RESIDING")
+                    .roleType("RESIDING")
+                    .isLivingHere(true)
+                    .canManage(true)
+                    .build());
+        }
+
+        // Ưu tiên đưa căn hộ đang ở (isLivingHere == true) lên đầu danh sách
+        result.sort((a, b) -> Boolean.compare(b.isLivingHere(), a.isLivingHere()));
+
+        return result;
     }
 }

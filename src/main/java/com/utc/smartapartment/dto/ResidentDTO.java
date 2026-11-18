@@ -27,5 +27,7 @@ public class ResidentDTO {
     private ResidentStatus status;
     private LocalDateTime createdAt;
     private String residenceType;
+    private Boolean isHead;
+    private String relationship;
 
 }

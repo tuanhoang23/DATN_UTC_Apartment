@@ -1,11 +1,11 @@
 package com.utc.smartapartment.controller;
 
-
 import com.utc.smartapartment.ApiResponse.ApiResponse;
+import com.utc.smartapartment.dto.BatchInvoiceRequestDTO;
 import com.utc.smartapartment.dto.ConfirmPaymentDTO;
 import com.utc.smartapartment.dto.InvoiceDTO;
 import com.utc.smartapartment.dto.PaymentDTO;
-import com.utc.smartapartment.dto.WaterRecordDTO;
+import com.utc.smartapartment.dto.respone.BatchInvoiceResponseDTO;
 import com.utc.smartapartment.dto.respone.InvoiceResponeDTO;
 import com.utc.smartapartment.dto.respone.QrPaymentResponse;
 import com.utc.smartapartment.service.iInvoiceService;
@@ -21,12 +21,12 @@ import java.util.List;
 @RestController
 @RequestMapping("/v1/invoice")
 @RequiredArgsConstructor
-@FieldDefaults(level = AccessLevel.PRIVATE,makeFinal = true)
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class InvoiceController {
 
     iInvoiceService invoiceService;
 
-    @PostMapping("create")
+    @PostMapping("/create")
     public ResponseEntity<ApiResponse<InvoiceDTO>> createInvoice(
             @RequestBody InvoiceDTO invoice) {
 
@@ -38,26 +38,50 @@ public class InvoiceController {
         );
     }
 
+    @PostMapping("/generate-batch")
+    public ResponseEntity<ApiResponse<BatchInvoiceResponseDTO>> generateBatchInvoices(
+            @RequestBody BatchInvoiceRequestDTO request) {
+
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        "Tạo hóa đơn hàng loạt thành công",
+                        invoiceService.generateBatchInvoices(request)
+                )
+        );
+    }
+
     @GetMapping("/get-invoice")
     ResponseEntity<ApiResponse<List<InvoiceResponeDTO>>> getRecord() {
         return  ResponseEntity.ok(
                 new ApiResponse<>(
                         "Lấy toàn bộ hóa đơn thành công",
                         invoiceService.findAll()
-
                 )
         );
     }
+
     @GetMapping("/get-invoice/apartment/{id}")
     ResponseEntity<ApiResponse<List<InvoiceDTO>>> getApartmentRecord(@PathVariable Long id) {
         return  ResponseEntity.ok(
                 new ApiResponse<>(
                         "Lấy hóa đơn của căn hộ thành công",
                         invoiceService.findByApartmentId(id)
-
                 )
         );
     }
+
+    @GetMapping("/facility-fee/{apartmentId}")
+    public ResponseEntity<ApiResponse<java.math.BigDecimal>> getFacilityFee(
+            @PathVariable Long apartmentId,
+            @RequestParam(required = false) String month) {
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        "Lấy tổng phí đặt tiện ích của căn hộ thành công",
+                        invoiceService.calculateFacilityFee(apartmentId, month)
+                )
+        );
+    }
+
     @GetMapping("/unpaid")
     public ResponseEntity<ApiResponse<List<InvoiceDTO>>> findUnpaidInvoices() {
 
@@ -92,7 +116,6 @@ public class InvoiceController {
         );
     }
 
-
     @PutMapping("/update/{id}")
     public ResponseEntity<ApiResponse<InvoiceDTO>> updateInvoice(
             @PathVariable Long id,
@@ -116,5 +139,4 @@ public class InvoiceController {
                 )
         );
     }
-
 }

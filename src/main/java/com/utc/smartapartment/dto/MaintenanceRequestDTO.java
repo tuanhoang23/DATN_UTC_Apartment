@@ -17,7 +17,11 @@ import java.time.LocalDateTime;
 public class MaintenanceRequestDTO {
      Long id;
      Long apartmentId;
+     String apartmentCode;
+     String buildingName;
      Long createdBy;
+     String residentName;
+     String phone;
      String title;
      String description;
      String imageUrl;

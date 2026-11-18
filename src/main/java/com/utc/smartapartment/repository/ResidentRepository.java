@@ -42,16 +42,20 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
         r.citizen_id AS citizenId,
         r.phone AS phone,
         r.email AS email,
-        r.status AS status
-    FROM apartments a
-    JOIN households h
-        ON a.id = h.apartment_id
-    JOIN household_members hb
-        ON h.id = hb.household_id
-    JOIN residents r
-        ON hb.resident_id = r.id
+        r.status AS status,
+        a.id AS apartmentId,
+        r.user_id AS userId,
+        r.residence_type AS residenceType,
+        a.apartment_code AS apartmentCode,
+        hb.is_head AS isHead,
+        COALESCE(hb.relationship, 'MEMBER') AS relationship
+    FROM household_members hb
+    JOIN households h ON h.id = hb.household_id
+    JOIN apartments a ON a.id = h.apartment_id
+    JOIN residents r ON r.id = hb.resident_id
     WHERE a.id = :apartmentId
       AND r.status = 'ACTIVE'
+    ORDER BY hb.is_head DESC, r.id ASC
     """, nativeQuery = true)
     List<ResidentProjection> findActiveMembersByApartmentId(
             @Param("apartmentId") Long apartmentId

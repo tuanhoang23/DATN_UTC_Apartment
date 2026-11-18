@@ -40,7 +40,15 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
                 WHERE aw.apartment_id = a.id
                   AND aw.status = 'ACTIVE'
                 LIMIT 1
-            ) AS ownerName
+            ) AS ownerName,
+            (
+                SELECT COUNT(DISTINCT hm.resident_id)
+                FROM household_members hm
+                JOIN households h ON h.id = hm.household_id
+                JOIN residents r ON r.id = hm.resident_id
+                WHERE h.apartment_id = a.id
+                  AND r.status = 'ACTIVE'
+            ) AS memberCount
         FROM apartments a
         JOIN floors f ON a.floor_id = f.id
         JOIN buildings b ON f.building_id = b.id
@@ -143,8 +151,45 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
     ApartmentDTO findOneCustomApartmentInfo(@Param("id") Long id);
 
 
+    @Query(value = """
+    SELECT
+        a.floor_id AS floorId,
+        f.floor_number AS floorNumber,
+        b.name AS buildingName,
+        a.apartment_code AS apartmentCode,
+        a.area AS area,
+        a.number_of_rooms AS numberOfRooms,
+        a.status AS status,
+        a.description AS description,
+        a.created_at AS createdAt,
+        a.id AS id,
+        (
+            SELECT r.full_name
+            FROM apartment_owners aw
+            JOIN residents r ON aw.resident_id = r.id
+            WHERE aw.apartment_id = a.id
+              AND aw.status = 'ACTIVE'
+            LIMIT 1
+        ) AS ownerName,
+        (
+            SELECT COUNT(DISTINCT hm.resident_id)
+            FROM household_members hm
+            JOIN households h ON h.id = hm.household_id
+            JOIN residents r ON r.id = hm.resident_id
+            WHERE h.apartment_id = a.id
+              AND r.status = 'ACTIVE'
+        ) AS memberCount
+    FROM apartments a
+    JOIN floors f ON a.floor_id = f.id
+    JOIN buildings b ON f.building_id = b.id
+    WHERE b.id = :buildingId
+    ORDER BY a.apartment_code ASC
+""", nativeQuery = true)
+    List<ApartmentProjection> findCustomInfoByBuildingId(@Param("buildingId") Long buildingId);
 
     List<Apartment> findByFloorId(Long floorId);
+
+    List<Apartment> findByFloorBuildingId(Long buildingId);
 
     List<Apartment> findByStatus(String status);
 

@@ -14,7 +14,11 @@ import org.mapstruct.NullValuePropertyMappingStrategy;
 public interface MaintenanceRequestMapper {
 
     @Mapping(source = "apartment.id", target = "apartmentId")
+    @Mapping(source = "apartment.apartmentCode", target = "apartmentCode")
+    @Mapping(source = "apartment.floor.building.name", target = "buildingName")
     @Mapping(source = "createdBy.id", target = "createdBy")
+    @Mapping(source = "createdBy.fullName", target = "residentName")
+    @Mapping(source = "createdBy.phone", target = "phone")
     MaintenanceRequestDTO toDto(MaintenanceRequest entity);
 
     @Mapping(target = "apartment", ignore = true)

@@ -15,29 +15,29 @@ public interface BuildingRepository extends JpaRepository<Building, Long> {
 
     boolean existsByBuildingCode(String buildingCode);
 
-    @Query(value = """
+    @Query("""
     SELECT
         b.id AS id,
-        b.building_code AS buildingCode,
+        b.buildingCode AS buildingCode,
         b.name AS name,
         b.address AS address,
-        b.number_of_floors AS numberOfFloors,
+        b.numberOfFloors AS numberOfFloors,
         b.description AS description,
-        b.created_at AS createdAt,
+        b.createdAt AS createdAt,
         COUNT(a.id) AS totalApartments
-    FROM buildings b
-    LEFT JOIN floors f ON f.building_id = b.id
-    LEFT JOIN apartments a ON a.floor_id = f.id
+    FROM Building b
+    LEFT JOIN Floor f ON f.building = b
+    LEFT JOIN Apartment a ON a.floor = f
     GROUP BY
         b.id,
-        b.building_code,
+        b.buildingCode,
         b.name,
         b.address,
-        b.number_of_floors,
+        b.numberOfFloors,
         b.description,
-        b.created_at
+        b.createdAt
     ORDER BY b.id ASC
-    """, nativeQuery = true)
+    """)
     List<BuildingProjection> findAllWithApartmentCount();
 
 

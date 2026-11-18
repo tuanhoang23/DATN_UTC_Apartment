@@ -26,6 +26,7 @@ public class InvoiceResponeDTO {
     BigDecimal parkingFee;
     BigDecimal electricityFee;
     BigDecimal waterFee;
+    BigDecimal facilityFee;
     BigDecimal otherFee;
     BigDecimal totalAmount;
     String status;

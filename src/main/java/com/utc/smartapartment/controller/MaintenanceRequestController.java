@@ -147,4 +147,15 @@ public class MaintenanceRequestController {
                 )
         );
     }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<String>> delete(@PathVariable Long id) {
+        maintenanceRequestService.delete(id);
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        "Xóa yêu cầu sửa chữa thành công",
+                        "Đã xóa yêu cầu ID: " + id
+                )
+        );
+    }
 }

@@ -19,6 +19,7 @@ public interface InvoiceProjection {
     BigDecimal getParkingFee();
     BigDecimal getElectricityFee();
     BigDecimal getWaterFee();
+    BigDecimal getFacilityFee();
     BigDecimal getOtherFee();
     BigDecimal getTotalAmount();
     String getStatus();

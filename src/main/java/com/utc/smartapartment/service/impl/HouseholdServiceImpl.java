@@ -84,10 +84,17 @@ public class HouseholdServiceImpl implements iHouseholdService {
             Household savedHousehold =
                     householdRepository.save(householdSave);
 
+            // Xác định vai trò: nếu là chính chủ sở hữu thì là "OWNER", nếu là khách thuê thì là "HEAD"
+            Optional<ApartmentOwner> activeOwner = apartmentOwnerRepository.findByApartmentIdAndStatus(apartmentId, UseStatus.ACTIVE);
+            boolean isOwner = activeOwner.isPresent()
+                    && activeOwner.get().getResident() != null
+                    && activeOwner.get().getResident().getId().equals(resident.getId());
+            String initialRelationship = isOwner ? "OWNER" : "HEAD";
+
             householdMemberService.createHouseHoldMember(
                     savedHousehold.getId(),
                     resident,
-                    "OWNER",
+                    initialRelationship,
                     true
             );
 

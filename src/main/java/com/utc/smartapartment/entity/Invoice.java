@@ -48,6 +48,9 @@ public class Invoice {
     @Column(name = "parking_fee", precision = 15, scale = 2)
     private BigDecimal parkingFee = BigDecimal.ZERO;
 
+    @Column(name = "facility_fee", precision = 15, scale = 2)
+    private BigDecimal facilityFee = BigDecimal.ZERO;
+
     @Column(name = "other_fee", precision = 15, scale = 2)
     private BigDecimal otherFee = BigDecimal.ZERO;
 
@@ -72,8 +75,10 @@ public class Invoice {
     public void calculateTotalAmount() {
         this.totalAmount = java.util.stream.Stream.of(
                         serviceFee,
+                        electricityFee,
+                        waterFee,
                         parkingFee,
-//                        facilityFee, // hoặc electricityFee, waterFee tùy cấu hình bạn chọn
+                        facilityFee,
                         otherFee
                 )
                 .filter(java.util.Objects::nonNull)
