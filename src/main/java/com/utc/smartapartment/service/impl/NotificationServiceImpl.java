@@ -74,21 +74,47 @@ public class NotificationServiceImpl implements iNotificationService {
     @Transactional
     @Override
     public void createNotification(CreateNotificationDTO dto) {
-
-        List<Users> users =
-                findTargetUsers(
-                        dto.getTargetType(),
-                        dto.getTargetId()
-                );
-
-        if (users.isEmpty()) {
-            throw new BadRequestException(
-                    "Không tìm thấy người nhận thông báo"
-            );
+        List<Users> users;
+        if (dto.getTargetIds() != null && !dto.getTargetIds().isEmpty()) {
+            if (dto.getTargetType() == TagetNotificationType.BUILDING) {
+                users = userRepository.findUsersByBuildings(dto.getTargetIds(), ResidentStatus.ACTIVE);
+            } else {
+                users = findTargetUsers(dto.getTargetType(), dto.getTargetId());
+            }
+        } else {
+            users = findTargetUsers(dto.getTargetType(), dto.getTargetId());
         }
 
-        Users currentUser =
-                userService.getCurrentUser();
+        Users currentUser = null;
+        try {
+            currentUser = userService.getCurrentUser();
+        } catch (Exception ignored) {}
+
+        final Long currentUserId = currentUser != null ? currentUser.getId() : null;
+
+        // Chỉ phát thông báo cho CƯ DÂN, loại bỏ ADMIN và chính tài khoản admin đang phát tin
+        List<Users> residentUsers = (users != null ? users : List.<Users>of()).stream()
+                .filter(Objects::nonNull)
+                .filter(u -> {
+                    if (currentUserId != null && currentUserId.equals(u.getId())) {
+                        return false;
+                    }
+                    if (u.getRole() != null) {
+                        String roleName = u.getRole().getName();
+                        if ("ROLE_ADMIN".equalsIgnoreCase(roleName) || "ADMIN".equalsIgnoreCase(roleName)) {
+                            return false;
+                        }
+                    }
+                    return true;
+                })
+                .distinct()
+                .toList();
+
+        if (residentUsers.isEmpty()) {
+            throw new BadRequestException(
+                    "Không tìm thấy cư dân nào nhận thông báo trong phạm vi đã chọn"
+            );
+        }
 
         Notification notification =
                 new Notification();
@@ -96,7 +122,7 @@ public class NotificationServiceImpl implements iNotificationService {
         notification.setTitle(dto.getTitle());
         notification.setContent(dto.getContent());
         notification.setNotificationType(
-                dto.getNotificationType()
+                dto.getNotificationType() != null ? dto.getNotificationType() : NotificationType.SYSTEM
         );
         notification.setTargetType(
                 dto.getTargetType()
@@ -107,15 +133,14 @@ public class NotificationServiceImpl implements iNotificationService {
 
 
         notification.setCreatedBy(currentUser);
+        notification.setCreatedAt(LocalDateTime.now());
 
         notificationRepository.save(notification);
 
 
-        AtomicInteger count = new AtomicInteger();
         List<NotificationUser> notificationUsers =
-                users.stream()
+                residentUsers.stream()
                         .map(user -> {
-                            count.getAndIncrement();
                             NotificationUser notificationUser =
                                     new NotificationUser();
 
@@ -139,7 +164,7 @@ public class NotificationServiceImpl implements iNotificationService {
 
     }
 
-    @PreAuthorize("hasRole('RESIDENT')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT', 'SECURITY')")
     @Override
     public List<NotificationDTO> getMyNotifications() {
 
@@ -147,14 +172,14 @@ public class NotificationServiceImpl implements iNotificationService {
 
         List<NotificationUser> notificationUsers =
                 notificationUserRepository
-                        .findByUserId(currentUser.getId());
+                        .findByUserIdOrderByNotificationCreatedAtDesc(currentUser.getId());
 
         return notificationUsers.stream()
                 .map(notificationMapper::toDto)
                 .toList();
     }
 
-    @PreAuthorize("hasRole('RESIDENT')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT', 'SECURITY')")
     @Override
     public long countUnread() {
         Users currentUser = userService.getCurrentUser();
@@ -165,7 +190,7 @@ public class NotificationServiceImpl implements iNotificationService {
                 );
     }
 
-    @PreAuthorize("hasRole('RESIDENT')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT', 'SECURITY')")
     @Override
     public NotificationDTO markAsRead(Long notificationId) {
         Users currentUser = userService.getCurrentUser();
@@ -191,7 +216,7 @@ public class NotificationServiceImpl implements iNotificationService {
         return notificationMapper.toDto(notificationUser);
     }
 
-    @PreAuthorize("hasRole('RESIDENT')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT', 'SECURITY')")
     @Override
     public void readAll() {
         Users currentUser = userService.getCurrentUser();
@@ -210,7 +235,7 @@ public class NotificationServiceImpl implements iNotificationService {
         notificationUserRepository.saveAll(notifications);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT', 'SECURITY')")
     @Override
     public NotificationDTO getNotificationDetail(Long notificationId) {
 
@@ -231,9 +256,9 @@ public class NotificationServiceImpl implements iNotificationService {
         return notificationMapper.toDto(notificationUser);
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
     @Override
-    public void sendToUser(Long userId, String title, String content) {
+    @Transactional
+    public void sendToUser(Long userId, String title, String content, NotificationType type) {
         Users receiver = userRepository.findById(userId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
@@ -241,7 +266,10 @@ public class NotificationServiceImpl implements iNotificationService {
                         )
                 );
 
-        Users currentUser = userService.getCurrentUser();
+        Users currentUser = null;
+        try {
+            currentUser = userService.getCurrentUser();
+        } catch (Exception ignored) {}
 
         Notification notification = new Notification();
 
@@ -249,7 +277,7 @@ public class NotificationServiceImpl implements iNotificationService {
         notification.setContent(content);
 
         notification.setNotificationType(
-                NotificationType.REPAIR
+                type != null ? type : NotificationType.SYSTEM
         );
 
         notification.setTargetType(
@@ -272,6 +300,81 @@ public class NotificationServiceImpl implements iNotificationService {
         notificationUser.setIsRead(false);
 
         notificationUserRepository.save(notificationUser);
+    }
+
+    @Override
+    @Transactional
+    public void sendToUser(Long userId, String title, String content) {
+        sendToUser(userId, title, content, NotificationType.REPAIR);
+    }
+
+    @Override
+    @Transactional
+    public void sendToAdmins(String title, String content, NotificationType type) {
+        List<Users> admins = userRepository.findAdmins(UserStatus.ACTIVE);
+        if (admins == null || admins.isEmpty()) {
+            return;
+        }
+
+        Users currentUser = null;
+        try {
+            currentUser = userService.getCurrentUser();
+        } catch (Exception ignored) {}
+
+        Notification notification = new Notification();
+        notification.setTitle(title);
+        notification.setContent(content);
+        notification.setNotificationType(type != null ? type : NotificationType.SYSTEM);
+        notification.setTargetType(TagetNotificationType.USER);
+        notification.setCreatedBy(currentUser);
+        notification.setCreatedAt(LocalDateTime.now());
+
+        Notification savedNotification = notificationRepository.save(notification);
+
+        List<NotificationUser> list = admins.stream().map(admin -> {
+            NotificationUser nu = new NotificationUser();
+            nu.setNotification(savedNotification);
+            nu.setUser(admin);
+            nu.setIsRead(false);
+            return nu;
+        }).toList();
+
+        notificationUserRepository.saveAll(list);
+    }
+
+    @Override
+    @Transactional
+    public void sendToApartment(Long apartmentId, String title, String content, NotificationType type) {
+        List<Users> receivers = findUsersByApartment(apartmentId);
+        if (receivers == null || receivers.isEmpty()) {
+            return;
+        }
+
+        Users currentUser = null;
+        try {
+            currentUser = userService.getCurrentUser();
+        } catch (Exception ignored) {}
+
+        Notification notification = new Notification();
+        notification.setTitle(title);
+        notification.setContent(content);
+        notification.setNotificationType(type != null ? type : NotificationType.INVOICE);
+        notification.setTargetType(TagetNotificationType.APARTMENT);
+        notification.setTargetId(apartmentId);
+        notification.setCreatedBy(currentUser);
+        notification.setCreatedAt(LocalDateTime.now());
+
+        Notification savedNotification = notificationRepository.save(notification);
+
+        List<NotificationUser> list = receivers.stream().map(u -> {
+            NotificationUser nu = new NotificationUser();
+            nu.setNotification(savedNotification);
+            nu.setUser(u);
+            nu.setIsRead(false);
+            return nu;
+        }).toList();
+
+        notificationUserRepository.saveAll(list);
     }
 
     private List<Users> findTargetUsers( TagetNotificationType targetType, Long targetId){
@@ -321,6 +424,7 @@ public class NotificationServiceImpl implements iNotificationService {
         return residents.stream()
                 .map(Resident::getUser)
                 .filter(Objects::nonNull)
+                .filter(u -> u.getRole() == null || (!"ROLE_ADMIN".equalsIgnoreCase(u.getRole().getName()) && !"ADMIN".equalsIgnoreCase(u.getRole().getName())))
                 .toList();
     }
     private List<Users> findUsersByFloor(Long floorId) {
@@ -330,7 +434,7 @@ public class NotificationServiceImpl implements iNotificationService {
         return  userRepository.findUsersByBuilding(buildingId,ResidentStatus.ACTIVE);
     }
     private List<Users> findAllUsers() {
-        return userRepository.findAllByStatus(UserStatus.ACTIVE);
+        return userRepository.findAllResidents(UserStatus.ACTIVE, ResidentStatus.ACTIVE);
     }
 
 

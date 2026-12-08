@@ -30,5 +30,6 @@ public interface iInvoiceService {
     QrPaymentResponse generatePaymentQR(Long invoiceId);
     PaymentDTO confirmPayment(ConfirmPaymentDTO confirm) throws BadRequestException;
     BatchInvoiceResponseDTO generateBatchInvoices(BatchInvoiceRequestDTO request);
+    BatchInvoiceResponseDTO autoGenerateMonthlyInvoices(LocalDate targetMonth);
     BigDecimal calculateFacilityFee(Long apartmentId, String billingMonth);
 }

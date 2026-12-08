@@ -11,6 +11,7 @@ public interface UserMapper {
     @Mapping(source = "roleId", target = "role.id")
     public Users toEntity(UserDTO dto);
     @Mapping(source = "role.id", target = "roleId")
+    @Mapping(source = "role.name", target = "roleName")
     public UserDTO toDto(Users entity);
     @Mapping(target = "password", ignore = true)
     void updateToUserEntity(@MappingTarget Users userEntity , UserDTO userDto);

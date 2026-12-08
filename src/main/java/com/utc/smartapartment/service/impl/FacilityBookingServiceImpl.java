@@ -1,5 +1,6 @@
 package com.utc.smartapartment.service.impl;
 
+import com.utc.smartapartment.Enum.NotificationType;
 import com.utc.smartapartment.dto.FacilityBookingDTO;
 import com.utc.smartapartment.entity.Facility;
 import com.utc.smartapartment.entity.FacilityBooking;
@@ -12,6 +13,7 @@ import com.utc.smartapartment.repository.FacilityBookingRepository;
 import com.utc.smartapartment.repository.FacilityRepository;
 import com.utc.smartapartment.repository.ResidentRepository;
 import com.utc.smartapartment.service.iFacilityBookingService;
+import com.utc.smartapartment.service.iNotificationService;
 import com.utc.smartapartment.service.iUserService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +39,7 @@ public class FacilityBookingServiceImpl implements iFacilityBookingService {
     ResidentRepository residentRepository;
     iUserService userService;
     FacilityBookingMapper facilityBookingMapper;
+    iNotificationService notificationService;
 
     @Override
     public List<FacilityBooking> findAll() {
@@ -116,8 +119,15 @@ public class FacilityBookingServiceImpl implements iFacilityBookingService {
         }
 
         Users currentUser = userService.getCurrentUser();
-        Resident resident = residentRepository.findByUserId(currentUser.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Tài khoản chưa được liên kết với hồ sơ cư dân"));
+        boolean isAdmin = currentUser.getRole() != null && currentUser.getRole().getName().contains("ADMIN");
+        Resident resident;
+        if (isAdmin && dto.getResidentId() != null) {
+            resident = residentRepository.findById(dto.getResidentId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ cư dân ID: " + dto.getResidentId()));
+        } else {
+            resident = residentRepository.findByUserId(currentUser.getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Tài khoản chưa được liên kết với hồ sơ cư dân"));
+        }
 
         Facility facility = facilityRepository.findById(dto.getFacilityId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tiện ích ID: " + dto.getFacilityId()));
@@ -155,10 +165,35 @@ public class FacilityBookingServiceImpl implements iFacilityBookingService {
         booking.setBookingDate(dto.getBookingDate());
         booking.setStartTime(dto.getStartTime());
         booking.setEndTime(dto.getEndTime());
-        booking.setStatus("PENDING");
+        String initialStatus = "PENDING";
+        if (isAdmin) {
+            if (dto.getStatus() != null && ("PENDING".equalsIgnoreCase(dto.getStatus()) || "CONFIRMED".equalsIgnoreCase(dto.getStatus()))) {
+                initialStatus = dto.getStatus().toUpperCase();
+            } else {
+                initialStatus = "CONFIRMED";
+            }
+        }
+        booking.setStatus(initialStatus);
         booking.setNote(dto.getNote());
 
         FacilityBooking saved = repository.save(booking);
+
+        try {
+            if (!isAdmin) {
+                String residentName = resident.getFullName() != null ? resident.getFullName() : currentUser.getFullName();
+                String title = "Đơn đặt tiện ích mới: " + facility.getName();
+                String content = "Cư dân " + (residentName != null ? residentName : "trong tòa")
+                        + " vừa đặt tiện ích \"" + facility.getName() + "\" vào ngày " + saved.getBookingDate()
+                        + " (" + saved.getStartTime() + " - " + saved.getEndTime() + "). Vui lòng kiểm tra và duyệt lịch.";
+                notificationService.sendToAdmins(title, content, NotificationType.SYSTEM);
+            } else if (resident.getUser() != null) {
+                String title = "Lịch đặt tiện ích mới: " + facility.getName();
+                String content = "Ban quản lý đã tạo lịch đặt tiện ích \"" + facility.getName() + "\" cho bạn vào ngày " + saved.getBookingDate()
+                        + " (" + saved.getStartTime() + " - " + saved.getEndTime() + ").";
+                notificationService.sendToUser(resident.getUser().getId(), title, content, NotificationType.SYSTEM);
+            }
+        } catch (Exception ignored) {}
+
         return enrichDTO(facilityBookingMapper.toDTO(saved), saved);
     }
 
@@ -185,6 +220,15 @@ public class FacilityBookingServiceImpl implements iFacilityBookingService {
 
         booking.setStatus("CANCELLED");
         repository.save(booking);
+
+        try {
+            if (!isAdmin) {
+                String facName = booking.getFacility() != null ? booking.getFacility().getName() : "tiện ích";
+                String title = "Đơn đặt tiện ích đã bị hủy: " + facName;
+                String content = "Cư dân đã hủy lịch đặt " + facName + " ngày " + booking.getBookingDate() + ".";
+                notificationService.sendToAdmins(title, content, NotificationType.SYSTEM);
+            }
+        } catch (Exception ignored) {}
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -208,6 +252,21 @@ public class FacilityBookingServiceImpl implements iFacilityBookingService {
         }
         booking.setStatus(upperStatus);
         repository.save(booking);
+
+        try {
+            if (booking.getResident() != null && booking.getResident().getUser() != null) {
+                Long userId = booking.getResident().getUser().getId();
+                String facName = booking.getFacility() != null ? booking.getFacility().getName() : "tiện ích";
+                String statusVi = "CONFIRMED".equalsIgnoreCase(upperStatus) ? "đã được phê duyệt"
+                        : "REJECTED".equalsIgnoreCase(upperStatus) ? "bị từ chối"
+                        : "CANCELLED".equalsIgnoreCase(upperStatus) ? "đã bị hủy"
+                        : "chuyển sang " + upperStatus;
+                String title = "Kết quả đặt tiện ích: " + facName;
+                String content = "Lịch đặt " + facName + " ngày " + booking.getBookingDate()
+                        + " (" + booking.getStartTime() + " - " + booking.getEndTime() + ") của bạn " + statusVi + ".";
+                notificationService.sendToUser(userId, title, content, NotificationType.SYSTEM);
+            }
+        } catch (Exception ignored) {}
     }
 
     @Override

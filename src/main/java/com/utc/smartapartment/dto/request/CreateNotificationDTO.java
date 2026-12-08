@@ -6,6 +6,8 @@ import com.utc.smartapartment.Enum.TagetNotificationType;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
+import java.util.List;
+
 @Data
 @Builder
 @NoArgsConstructor
@@ -21,4 +23,6 @@ public class CreateNotificationDTO {
      TagetNotificationType targetType;
 
      Long targetId;
+
+     List<Long> targetIds;
 }

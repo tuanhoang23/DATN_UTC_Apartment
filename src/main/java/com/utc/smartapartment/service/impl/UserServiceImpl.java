@@ -173,33 +173,44 @@ public class UserServiceImpl implements iUserService {
     @Override
     public void updatePwd(String username, ChangePasswordRequest pwd) {
         Users user = userRepository.findByUsername(username).orElseThrow(
-                ()-> new ResourceNotFoundException("Not Found User : " + username));
+                () -> new ResourceNotFoundException("Không tìm thấy tài khoản: " + username));
 
-        Boolean matches = passwordEncoder.matches(pwd.getOldPassword(),user.getPassword());
-
-        if (!matches) {
-            throw new IllegalArgumentException(
-                    "Mật khẩu cũ không chính xác"
-            );
-        }
-        if (pwd.getOldPassword() == null ||
-                pwd.getNewPassword() == null) {
-            throw new IllegalArgumentException(
+        if (pwd == null || pwd.getOldPassword() == null || pwd.getOldPassword().isBlank()
+                || pwd.getNewPassword() == null || pwd.getNewPassword().isBlank()) {
+            throw new com.utc.smartapartment.exception.BadRequestException(
                     "Mật khẩu cũ và mật khẩu mới không được để trống"
             );
         }
-        if (pwd.getOldPassword().equals(pwd.getNewPassword())) {
 
-            throw new IllegalArgumentException(
-                    "Mật khẩu mới phải khác mật khẩu cũ"
+        if (pwd.getNewPassword().trim().length() < 6) {
+            throw new com.utc.smartapartment.exception.BadRequestException(
+                    "Mật khẩu mới phải có ít nhất 6 ký tự"
             );
         }
 
-        user.setPassword( passwordEncoder.encode(
-                pwd.getNewPassword()
-        ));
-        userRepository.save(user);
+        boolean matches = passwordEncoder.matches(pwd.getOldPassword(), user.getPassword());
+        if (!matches) {
+            throw new com.utc.smartapartment.exception.BadRequestException(
+                    "Mật khẩu hiện tại không chính xác"
+            );
+        }
 
+        if (pwd.getOldPassword().equals(pwd.getNewPassword())) {
+            throw new com.utc.smartapartment.exception.BadRequestException(
+                    "Mật khẩu mới phải khác mật khẩu hiện tại"
+            );
+        }
+
+        user.setPassword(passwordEncoder.encode(pwd.getNewPassword()));
+        userRepository.save(user);
+    }
+
+    @Override
+    public UserDTO getMyProfile() {
+        Users currentUser = getCurrentUser();
+        UserDTO dto = userMapper.toDto(currentUser);
+        dto.setPassword(null);
+        return dto;
     }
 
     @Override

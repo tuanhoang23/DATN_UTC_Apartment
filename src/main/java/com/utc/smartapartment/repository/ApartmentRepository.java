@@ -41,6 +41,30 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
                   AND aw.status = 'ACTIVE'
                 LIMIT 1
             ) AS ownerName,
+            COALESCE(
+                (
+                    SELECT r.phone
+                    FROM apartment_owners aw
+                    JOIN residents r ON aw.resident_id = r.id
+                    WHERE aw.apartment_id = a.id
+                      AND aw.status = 'ACTIVE'
+                      AND r.phone IS NOT NULL
+                      AND TRIM(r.phone) <> ''
+                    LIMIT 1
+                ),
+                (
+                    SELECT r.phone
+                    FROM household_members hm
+                    JOIN households h ON h.id = hm.household_id
+                    JOIN residents r ON r.id = hm.resident_id
+                    WHERE h.apartment_id = a.id
+                      AND r.status = 'ACTIVE'
+                      AND r.phone IS NOT NULL
+                      AND TRIM(r.phone) <> ''
+                    ORDER BY hm.is_head DESC, r.id ASC
+                    LIMIT 1
+                )
+            ) AS ownerPhone,
             (
                 SELECT COUNT(DISTINCT hm.resident_id)
                 FROM household_members hm
@@ -171,6 +195,30 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
               AND aw.status = 'ACTIVE'
             LIMIT 1
         ) AS ownerName,
+        COALESCE(
+            (
+                SELECT r.phone
+                FROM apartment_owners aw
+                JOIN residents r ON aw.resident_id = r.id
+                WHERE aw.apartment_id = a.id
+                  AND aw.status = 'ACTIVE'
+                  AND r.phone IS NOT NULL
+                  AND TRIM(r.phone) <> ''
+                LIMIT 1
+            ),
+            (
+                SELECT r.phone
+                FROM household_members hm
+                JOIN households h ON h.id = hm.household_id
+                JOIN residents r ON r.id = hm.resident_id
+                WHERE h.apartment_id = a.id
+                  AND r.status = 'ACTIVE'
+                  AND r.phone IS NOT NULL
+                  AND TRIM(r.phone) <> ''
+                ORDER BY hm.is_head DESC, r.id ASC
+                LIMIT 1
+            )
+        ) AS ownerPhone,
         (
             SELECT COUNT(DISTINCT hm.resident_id)
             FROM household_members hm

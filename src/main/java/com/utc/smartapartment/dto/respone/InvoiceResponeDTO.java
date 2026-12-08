@@ -29,6 +29,8 @@ public class InvoiceResponeDTO {
     BigDecimal facilityFee;
     BigDecimal otherFee;
     BigDecimal totalAmount;
+    BigDecimal paidAmount;
+    BigDecimal remainingAmount;
     String status;
     String paymentMethod;
     LocalDateTime paidAt;

@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 @Service
@@ -84,7 +85,6 @@ public class HouseholdServiceImpl implements iHouseholdService {
             Household savedHousehold =
                     householdRepository.save(householdSave);
 
-            // Xác định vai trò: nếu là chính chủ sở hữu thì là "OWNER", nếu là khách thuê thì là "HEAD"
             Optional<ApartmentOwner> activeOwner = apartmentOwnerRepository.findByApartmentIdAndStatus(apartmentId, UseStatus.ACTIVE);
             boolean isOwner = activeOwner.isPresent()
                     && activeOwner.get().getResident() != null
@@ -207,30 +207,46 @@ public class HouseholdServiceImpl implements iHouseholdService {
                 Resident resident = menber.getResident();
                 resident.setApartment(null);
             });
-            
 
-            householdMemberService
-                    .deleteByHouseholdId(oldHousehold.getId());
+            List<Resident> residents = householdMember.stream()
+                    .map(HouseholdMember::getResident)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .toList();
 
-//            oldHousehold.setStatus("INACTIVE");
+            for (Resident resident : residents) {
+                resident.setHousehold(null);
+                resident.setApartment(null);
+            }
+
+            // 3. Xóa HouseholdMember trước
+            householdMemberService.deleteByHouseholdId(
+                    oldHousehold.getId()
+            );
+
+            // 4. Đồng bộ các thay đổi Resident xuống DB
+            residentRepository.saveAll(residents);
+            residentRepository.flush();
+
+            // 5. Xóa Household cũ
             householdRepository.delete(oldHousehold);
+            householdRepository.flush();
 
         }
 
         newResident.setApartment(apartment);
+
         residentRepository.save(newResident);
+        residentRepository.flush();
+
+        // 7. Cập nhật trạng thái Apartment
         apartment.setStatus(ApartmentStatus.OWNER_OCCUPIED);
+        apartmentRepository.save(apartment);
 
-        Household savedHousehold = householdMapper.toEntity(addResidentToHousehold(apartment.getId(),newResident));
-
-//        if(!savedHousehold.getHeadResident().equals(owner.getResident().getId())){
-//            apartment.setStatus(ApartmentStatus.RENTED);
-//        }else {
-//            apartment.setStatus(ApartmentStatus.OWNER_OCCUPIED);
-//        }
-
-
-
-//        householdMemberService.createHouseHoldMember(savedHousehold.getId(),newResident,"OWNER",true);
+        // 8. Tạo Household mới cho chủ sở hữu
+        addResidentToHousehold(
+                apartment.getId(),
+                newResident
+        );
     }
 }

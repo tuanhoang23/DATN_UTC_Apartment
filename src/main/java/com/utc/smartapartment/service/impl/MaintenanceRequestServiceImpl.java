@@ -2,6 +2,7 @@ package com.utc.smartapartment.service.impl;
 
 import com.utc.smartapartment.Enum.MaintenancePriority;
 import com.utc.smartapartment.Enum.MaintenanceStatus;
+import com.utc.smartapartment.Enum.NotificationType;
 import com.utc.smartapartment.dto.MaintenanceRequestDTO;
 import com.utc.smartapartment.entity.Apartment;
 import com.utc.smartapartment.entity.MaintenanceRequest;
@@ -40,17 +41,19 @@ public class MaintenanceRequestServiceImpl implements iMaintenanceRequestService
       ApartmentRepository apartmentRepository;
       iNotificationService notificationService;
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT', 'SECURITY')")
     @Transactional
     @Override
     public MaintenanceRequestDTO create(MaintenanceRequestDTO dto) {
         Users currentUser = userService.getCurrentUser();
-        boolean isAdmin = currentUser.getRole() != null && "ADMIN".equalsIgnoreCase(currentUser.getRole().getName());
+        String roleName = currentUser.getRole() != null ? currentUser.getRole().getName() : "";
+        boolean isAdmin = "ADMIN".equalsIgnoreCase(roleName) || "ROLE_ADMIN".equalsIgnoreCase(roleName);
+        boolean isSecurity = "SECURITY".equalsIgnoreCase(roleName) || "ROLE_SECURITY".equalsIgnoreCase(roleName);
 
         Apartment apartment;
-        if (isAdmin) {
+        if (isAdmin || isSecurity) {
             if (dto.getApartmentId() == null) {
-                throw new BadRequestException("Vui lòng chọn căn hộ cần bảo trì / sửa chữa");
+                throw new BadRequestException("Vui lòng chọn căn hộ hoặc khu vực cần báo cáo sự cố");
             }
             apartment = apartmentRepository.findById(dto.getApartmentId())
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy căn hộ có ID: " + dto.getApartmentId()));
@@ -84,6 +87,19 @@ public class MaintenanceRequestServiceImpl implements iMaintenanceRequestService
         MaintenanceRequest saved =
                 maintenanceRequestRepository.save(request);
 
+        if (!isAdmin) {
+            try {
+                String aptCode = apartment.getApartmentCode() != null ? apartment.getApartmentCode() : "";
+                String reporterPrefix = isSecurity ? "Bộ phận Bảo vệ / An ninh" : "Căn hộ " + aptCode;
+                String locationNote = isSecurity && !aptCode.isEmpty() ? " (liên quan căn hộ " + aptCode + ")" : "";
+                String title = (isSecurity ? "[An ninh] Báo cáo sự cố: " : "Yêu cầu kỹ thuật mới: ") + saved.getTitle();
+                String content = reporterPrefix + " vừa gửi báo cáo sự cố" + locationNote + ": \"" + saved.getTitle()
+                        + "\" (Mức độ: " + (saved.getPriority() != null ? saved.getPriority().name() : "Thường")
+                        + "). Vui lòng kiểm tra và phân công xử lý.";
+                notificationService.sendToAdmins(title, content, NotificationType.REPAIR);
+            } catch (Exception ignored) {}
+        }
+
         return maintenanceRequestMapper.toDto(saved);
     }
 
@@ -96,7 +112,7 @@ public class MaintenanceRequestServiceImpl implements iMaintenanceRequestService
         return request.stream().map(maintenanceRequestMapper::toDto).toList();
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT', 'SECURITY')")
     @Override
     public MaintenanceRequestDTO getDetail(Long id) {
         Users currentUser = userService.getCurrentUser();
@@ -110,15 +126,15 @@ public class MaintenanceRequestServiceImpl implements iMaintenanceRequestService
                         )
                 );
 
-        boolean isAdmin = currentUser.getRole()
-                .getName()
-                .equals("ADMIN");
+        String roleName = currentUser.getRole() != null ? currentUser.getRole().getName() : "";
+        boolean isStaff = "ADMIN".equalsIgnoreCase(roleName) || "ROLE_ADMIN".equalsIgnoreCase(roleName)
+                || "SECURITY".equalsIgnoreCase(roleName) || "ROLE_SECURITY".equalsIgnoreCase(roleName);
 
         boolean isOwner = request.getCreatedBy()
                 .getId()
                 .equals(currentUser.getId());
 
-        if (!isAdmin && !isOwner) {
+        if (!isStaff && !isOwner) {
             throw new AccessDeniedException(
                     "Bạn không có quyền xem yêu cầu này"
             );
@@ -153,10 +169,16 @@ public class MaintenanceRequestServiceImpl implements iMaintenanceRequestService
         MaintenanceRequest saved =
                 maintenanceRequestRepository.save(request);
 
+        try {
+            String title = "Yêu cầu kỹ thuật đã bị hủy: " + saved.getTitle();
+            String content = "Cư dân đã hủy yêu cầu sửa chữa: \"" + saved.getTitle() + "\".";
+            notificationService.sendToAdmins(title, content, NotificationType.REPAIR);
+        } catch (Exception ignored) {}
+
         return maintenanceRequestMapper.toDto(saved);
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SECURITY')")
     @Override
     public List<MaintenanceRequestDTO> getAll() {
         return maintenanceRequestRepository
@@ -166,7 +188,7 @@ public class MaintenanceRequestServiceImpl implements iMaintenanceRequestService
                 .toList();
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SECURITY')")
     @Override
     public List<MaintenanceRequestDTO> getByStatus(MaintenanceStatus status) {
         return maintenanceRequestRepository

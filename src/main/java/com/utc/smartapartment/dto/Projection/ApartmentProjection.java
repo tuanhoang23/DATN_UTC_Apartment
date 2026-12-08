@@ -26,5 +26,7 @@ public interface ApartmentProjection {
 
     String getOwnerName();
 
+    String getOwnerPhone();
+
     Integer getMemberCount();
 }

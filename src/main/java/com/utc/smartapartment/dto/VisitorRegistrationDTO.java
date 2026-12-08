@@ -23,4 +23,13 @@ public class VisitorRegistrationDTO {
     private String status;
     private String note;
     private LocalDateTime createdAt;
+
+    // Chi tiết bổ sung cho hiển thị & QR Code
+    private String visitorName;
+    private String visitorPhone;
+    private String visitorCitizenId;
+    private String apartmentCode;
+    private String buildingName;
+    private String registeredByName;
+    private String qrCodeBase64;
 }

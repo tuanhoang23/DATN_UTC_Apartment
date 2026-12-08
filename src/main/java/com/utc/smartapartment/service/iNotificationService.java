@@ -23,6 +23,7 @@ public interface iNotificationService {
     void readAll();
     NotificationDTO getNotificationDetail(Long notificationId);
     void sendToUser(Long userId, String title, String content);
-
-
+    void sendToUser(Long userId, String title, String content, NotificationType type);
+    void sendToAdmins(String title, String content, NotificationType type);
+    void sendToApartment(Long apartmentId, String title, String content, NotificationType type);
 }

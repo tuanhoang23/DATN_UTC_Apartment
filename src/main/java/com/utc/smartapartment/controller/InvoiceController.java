@@ -9,6 +9,8 @@ import com.utc.smartapartment.dto.respone.BatchInvoiceResponseDTO;
 import com.utc.smartapartment.dto.respone.InvoiceResponeDTO;
 import com.utc.smartapartment.dto.respone.QrPaymentResponse;
 import com.utc.smartapartment.service.iInvoiceService;
+import com.utc.smartapartment.ultils.Excel.BaseExport;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -16,6 +18,8 @@ import org.apache.coyote.BadRequestException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -25,6 +29,80 @@ import java.util.List;
 public class InvoiceController {
 
     iInvoiceService invoiceService;
+
+
+    @GetMapping("/export/excel")
+    public void exportInvoiceToExcel(HttpServletResponse response) throws IOException {
+        List<InvoiceResponeDTO> invoices = invoiceService.findAll();
+
+        String[] headers = {
+            "STT",
+            "Mã hóa đơn",
+            "Căn hộ",
+            "Tòa nhà",
+            "Cư dân",
+            "Số điện thoại",
+            "Kỳ thu phí",
+            "Hạn nộp",
+            "Phí dịch vụ (VNĐ)",
+            "Phí gửi xe (VNĐ)",
+            "Phí tiện ích (VNĐ)",
+            "Phí khác (VNĐ)",
+            "Tổng tiền (VNĐ)",
+            "Đã thanh toán (VNĐ)",
+            "Còn nợ (VNĐ)",
+            "Trạng thái",
+            "Hình thức TT",
+            "Thời gian thanh toán"
+        };
+
+        final int[] index = {1};
+        BaseExport<InvoiceResponeDTO> exporter = new BaseExport<>(
+                invoices,
+                "Hoa_Don",
+                headers,
+                (inv, writer) -> {
+                    writer.addCell(index[0]++);
+                    writer.addCell(inv.getInvoiceCode() != null ? inv.getInvoiceCode() : "INV-" + inv.getId());
+                    writer.addCell(inv.getApartmentCode() != null ? inv.getApartmentCode() : "");
+                    writer.addCell(inv.getBuildingName() != null ? inv.getBuildingName() : "");
+                    writer.addCell(inv.getResidentName() != null ? inv.getResidentName() : "");
+                    writer.addCell(inv.getPhone() != null ? inv.getPhone() : "");
+                    writer.addCell(inv.getBillingMonth() != null ? inv.getBillingMonth() : "");
+                    writer.addCell(inv.getDueDate() != null ? inv.getDueDate() : "");
+                    writer.addCell(inv.getServiceFee() != null ? inv.getServiceFee() : 0);
+                    writer.addCell(inv.getParkingFee() != null ? inv.getParkingFee() : 0);
+                    writer.addCell(inv.getFacilityFee() != null ? inv.getFacilityFee() : 0);
+                    writer.addCell(inv.getOtherFee() != null ? inv.getOtherFee() : 0);
+                    writer.addCell(inv.getTotalAmount() != null ? inv.getTotalAmount() : 0);
+                    writer.addCell(inv.getPaidAmount() != null ? inv.getPaidAmount() : 0);
+                    writer.addCell(inv.getRemainingAmount() != null ? inv.getRemainingAmount() : 0);
+
+                    String statusText = "Chờ thanh toán";
+                    if ("PAID".equalsIgnoreCase(inv.getStatus())) {
+                        statusText = "Đã thanh toán";
+                    } else if ("OVERDUE".equalsIgnoreCase(inv.getStatus())) {
+                        statusText = "Quá hạn";
+                    }
+                    writer.addCell(statusText);
+
+                    String method = "";
+                    if ("BANK_TRANSFER".equalsIgnoreCase(inv.getPaymentMethod())) {
+                        method = "Chuyển khoản (VietQR)";
+                    } else if ("CASH".equalsIgnoreCase(inv.getPaymentMethod())) {
+                        method = "Tiền mặt";
+                    } else if (inv.getPaymentMethod() != null) {
+                        method = inv.getPaymentMethod();
+                    }
+                    writer.addCell(method);
+
+                    writer.addCell(inv.getPaidAt() != null ? inv.getPaidAt() : "");
+                }
+        );
+
+        String fileName = "Danh_Sach_Hoa_Don_" + LocalDate.now();
+        exporter.export(response, fileName);
+    }
 
     @PostMapping("/create")
     public ResponseEntity<ApiResponse<InvoiceDTO>> createInvoice(

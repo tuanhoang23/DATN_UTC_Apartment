@@ -53,7 +53,7 @@ public class ResidentServiceImpl implements iResidentService {
         return residentRepository.findAllByStatus().stream().map(residentMapper::toDto).toList();
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SECURITY')")
     @Override
     public Page<ResidentDTO> getAllResidents(
             String keyword,
@@ -451,12 +451,21 @@ public class ResidentServiceImpl implements iResidentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy căn hộ: " + apartmentId));
 
         HouseholdMember householdMember = householdMemberService.findByResidentId(resident.getId());
-
+        Household household = null;
         if (householdMember != null && householdMember.getHousehold() != null
                 && householdMember.getHousehold().getApartment() != null
                 && householdMember.getHousehold().getApartment().getId().equals(apartmentId)) {
+            household = householdMember.getHousehold();
+        } else {
+            household = householdRepository.findByApartmentId(apartmentId).orElse(null);
+            if (household != null) {
+                householdMember = householdMemberRepository
+                        .findByHouseholdIdAndResidentId(household.getId(), resident.getId())
+                        .orElse(null);
+            }
+        }
 
-            Household household = householdMember.getHousehold();
+        if (householdMember != null && household != null) {
             Long householdId = household.getId();
 
             if (Boolean.TRUE.equals(householdMember.getIsHead())) {
@@ -475,9 +484,15 @@ public class ResidentServiceImpl implements iResidentService {
             }
 
             householdMemberService.deleteById(householdMember.getId());
+            householdMemberRepository.flush();
 
-            int quantityOfMember = houseHoldService.checkNumberOfMembers(householdId);
-            if (quantityOfMember == 0) {
+            final Long deletedMemberId = householdMember.getId();
+            List<HouseholdMember> remainingMembers = householdMemberRepository.findByHouseholdId(householdId)
+                    .stream()
+                    .filter(member -> !member.getId().equals(deletedMemberId))
+                    .toList();
+
+            if (remainingMembers.isEmpty()) {
                 houseHoldService.deleteById(householdId);
                 Optional<ApartmentOwner> activeOwner = apartmentOwnerRepository.findByApartmentIdAndStatus(apartmentId, UseStatus.ACTIVE);
                 if (activeOwner.isPresent()) {
@@ -487,7 +502,20 @@ public class ResidentServiceImpl implements iResidentService {
                 }
                 apartmentRepository.save(apartment);
             } else {
-                houseHoldService.reduceMember(household.getId());
+                household.setNumberOfMembers(remainingMembers.size());
+                householdRepository.save(household);
+            }
+        } else {
+            // Trường hợp không tìm thấy householdMember nhưng căn hộ thực tế không còn ai ở
+            Optional<Household> existingHousehold = householdRepository.findByApartmentId(apartmentId);
+            if (existingHousehold.isEmpty() || householdMemberRepository.findByHouseholdId(existingHousehold.get().getId()).isEmpty()) {
+                Optional<ApartmentOwner> activeOwner = apartmentOwnerRepository.findByApartmentIdAndStatus(apartmentId, UseStatus.ACTIVE);
+                if (activeOwner.isPresent()) {
+                    apartment.setStatus(ApartmentStatus.OWNER_NOT_OCCUPIED);
+                } else {
+                    apartment.setStatus(ApartmentStatus.AVAILABLE);
+                }
+                apartmentRepository.save(apartment);
             }
         }
 

@@ -101,6 +101,12 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
                 OR :status = ''
                 OR r.status = :status
             )
+            AND (
+                :residenceType IS NULL
+                OR :residenceType = ''
+                OR (:residenceType = 'UNKNOWN' AND (r.residence_type = 'UNKNOWN' OR r.residence_type IS NULL))
+                OR r.residence_type = :residenceType
+            )
         ORDER BY r.id DESC
         """,
             countQuery = """
@@ -128,6 +134,7 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
             AND (
                 :residenceType IS NULL
                 OR :residenceType = ''
+                OR (:residenceType = 'UNKNOWN' AND (r.residence_type = 'UNKNOWN' OR r.residence_type IS NULL))
                 OR r.residence_type = :residenceType
             )
         """,

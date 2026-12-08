@@ -22,6 +22,8 @@ public interface InvoiceProjection {
     BigDecimal getFacilityFee();
     BigDecimal getOtherFee();
     BigDecimal getTotalAmount();
+    BigDecimal getPaidAmount();
+    BigDecimal getRemainingAmount();
     String getStatus();
     String getPaymentMethod();
     LocalDateTime getPaidAt();

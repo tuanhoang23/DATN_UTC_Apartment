@@ -19,5 +19,6 @@ public interface iUserService {
     void updatePwd(String username, ChangePasswordRequest pwd);
     String findRole(UserDTO username);
     Users getCurrentUser();
+    UserDTO getMyProfile();
 
 }

@@ -28,7 +28,7 @@ public class EmailService implements iEmailService {
     @Value("${spring.mail.username}")
     protected String emailFrom;
 
-    @Async("taskExecutor")
+    @Async("sendEmailExcutor")
     @Override
     public void sendAccountCreatedEmail(String emailTo, String username, String password,String fullName) {
         MimeMessage message = javaMailSender.createMimeMessage();

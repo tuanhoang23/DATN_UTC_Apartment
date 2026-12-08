@@ -22,5 +22,6 @@ public class UserDTO {
      String fullName;
      LocalDateTime createdAt;
      Long roleId;
+     String roleName;
      String status = "ACTIVE";
 }

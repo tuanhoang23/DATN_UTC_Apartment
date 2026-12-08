@@ -30,9 +30,10 @@ public class ApartmentServiceImpl implements iApartmentService {
     com.utc.smartapartment.service.iUserService userService;
     com.utc.smartapartment.repository.ResidentRepository residentRepository;
     com.utc.smartapartment.repository.ApartmentOwnerRepository apartmentOwnerRepository;
+    com.utc.smartapartment.repository.HouseholdMemberRepository householdMemberRepository;
 
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SECURITY')")
     @Override
     public Page<ApartmentDTO> findAll(
             String keyword,
@@ -161,7 +162,7 @@ public class ApartmentServiceImpl implements iApartmentService {
     @PreAuthorize("hasAnyRole('RESIDENT', 'ADMIN')")
     @Transactional(readOnly = true)
     @Override
-    public List<com.utc.smartapartment.dto.MyApartmentDTO> getMyApartments() {
+    public List<MyApartmentDTO> getMyApartments() {
         Users currentUser = userService.getCurrentUser();
         if (currentUser == null) {
             return List.of();
@@ -176,7 +177,22 @@ public class ApartmentServiceImpl implements iApartmentService {
         List<MyApartmentDTO> result = new ArrayList<>();
         Set<Long> processedAptIds = new HashSet<>();
 
-        Long residingAptId = resident.getApartment() != null ? resident.getApartment().getId() : null;
+        // Xác định căn hộ đang cư trú: ưu tiên resident.getApartment(), nếu null kiểm tra qua hộ khẩu (household_members)
+        Apartment residingApt = resident.getApartment();
+        HouseholdMember householdMember = null;
+        if (householdMemberRepository != null) {
+            try {
+                householdMember = householdMemberRepository.findByResidentId(resident.getId());
+                if (residingApt == null && householdMember != null && householdMember.getHousehold() != null) {
+                    residingApt = householdMember.getHousehold().getApartment();
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        Long residingAptId = residingApt != null ? residingApt.getId() : null;
+        String memberRelationship = householdMember != null && householdMember.getRelationship() != null
+                ? householdMember.getRelationship()
+                : resident.getRelationship();
 
         // 1. Quét các căn hộ sở hữu từ bảng apartment_owners
         for (ApartmentOwner ao : owners) {
@@ -208,32 +224,36 @@ public class ApartmentServiceImpl implements iApartmentService {
                     .status(apt.getStatus() != null ? apt.getStatus().name() : null)
                     .description(apt.getDescription())
                     .ownershipStatus(ao.getStatus() != null ? ao.getStatus().name() : "ACTIVE")
+                    .relationship("Chủ sở hữu")
                     .startDate(ao.getStartDate())
                     .roleType(roleType)
+                    .isOwner(true)
                     .isLivingHere(isLivingHere)
                     .canManage(isLivingHere)
                     .build());
         }
 
         // 2. Nếu căn hộ resident đang ở chưa có trong danh sách sở hữu (ví dụ thuê hoặc thành viên gia đình)
-        if (resident.getApartment() != null && !processedAptIds.contains(resident.getApartment().getId())) {
-            Apartment apt = resident.getApartment();
-            processedAptIds.add(apt.getId());
-            Floor floor = apt.getFloor();
+        if (residingApt != null && !processedAptIds.contains(residingApt.getId())) {
+            processedAptIds.add(residingApt.getId());
+            Floor floor = residingApt.getFloor();
             String buildingName = floor != null && floor.getBuilding() != null ? floor.getBuilding().getName() : "Chung cư";
             Integer floorNum = floor != null ? floor.getFloorNumber() : null;
+            String memberOwnershipStatus = residingApt.getStatus() == ApartmentStatus.RENTED ? "TENANT" : "MEMBER";
 
             result.add(0, MyApartmentDTO.builder()
-                    .apartmentId(apt.getId())
-                    .apartmentCode(apt.getApartmentCode())
+                    .apartmentId(residingApt.getId())
+                    .apartmentCode(residingApt.getApartmentCode())
                     .buildingName(buildingName)
                     .floorNumber(floorNum)
-                    .area(apt.getArea())
-                    .numberOfRooms(apt.getNumberOfRooms())
-                    .status(apt.getStatus() != null ? apt.getStatus().name() : null)
-                    .description(apt.getDescription())
-                    .ownershipStatus("RESIDING")
+                    .area(residingApt.getArea())
+                    .numberOfRooms(residingApt.getNumberOfRooms())
+                    .status(residingApt.getStatus() != null ? residingApt.getStatus().name() : null)
+                    .description(residingApt.getDescription())
+                    .ownershipStatus(memberOwnershipStatus)
+                    .relationship(memberRelationship)
                     .roleType("RESIDING")
+                    .isOwner(false)
                     .isLivingHere(true)
                     .canManage(true)
                     .build());

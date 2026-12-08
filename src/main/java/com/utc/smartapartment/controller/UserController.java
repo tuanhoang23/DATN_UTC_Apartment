@@ -1,6 +1,7 @@
 package com.utc.smartapartment.controller;
 
 
+import com.utc.smartapartment.ApiResponse.ApiResponse;
 import com.utc.smartapartment.dto.ChangePasswordRequest;
 import com.utc.smartapartment.dto.UserDTO;
 import com.utc.smartapartment.entity.Users;
@@ -49,6 +50,16 @@ public class UserController {
         String username = authentication.getName();
 
         return ResponseEntity.ok(username);
+    }
+
+    @GetMapping("/profile")
+    public ResponseEntity<ApiResponse<UserDTO>> getMyProfile() {
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        "Lấy thông tin hồ sơ tài khoản thành công",
+                        userService.getMyProfile()
+                )
+        );
     }
 
 

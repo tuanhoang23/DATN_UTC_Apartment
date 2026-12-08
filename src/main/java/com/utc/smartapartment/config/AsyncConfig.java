@@ -12,8 +12,8 @@ import java.util.concurrent.Executor;
 @EnableAsync
 public class AsyncConfig {
 
-    @Bean(name = "taskExecutor")
-    public Executor taskAsync(){
+    @Bean(name = "sendEmailExcutor")
+    public Executor sendEmailExcutor(){
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(3);
         executor.setMaxPoolSize(10);
@@ -21,8 +21,9 @@ public class AsyncConfig {
         executor.setThreadNamePrefix("Async-");
         executor.initialize();
         return executor;
-
     }
+
+
 
 }
 

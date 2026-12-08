@@ -87,14 +87,14 @@ FacilityBookingRepository extends JpaRepository<FacilityBooking, Long> {
 
     @Query("""
         SELECT fb FROM FacilityBooking fb
-        ORDER BY fb.bookingDate DESC, fb.startTime DESC
+        ORDER BY fb.id DESC
     """)
     List<FacilityBooking> findAllOrderByDateDesc();
 
     @Query("""
         SELECT fb FROM FacilityBooking fb
         WHERE fb.resident.id = :residentId
-        ORDER BY fb.bookingDate DESC, fb.startTime DESC
+        ORDER BY fb.id DESC
     """)
     List<FacilityBooking> findByResidentIdOrderByDateDesc(@Param("residentId") Long residentId);
 }

@@ -15,26 +15,18 @@ public interface iVisitorRegistrationService {
     VisitorRegistration save(VisitorRegistration registration);
     void deleteById(Long id);
 
-
     VisitorRegistrationDTO create(VisitorRegistrationDTO dto);
-
     List<VisitorRegistrationDTO> getMyRegistrations();
-
     VisitorRegistrationDTO getDetail(Long id);
-
     VisitorRegistrationDTO cancel(Long id);
-
     List<VisitorRegistrationDTO> getAll();
-
     List<VisitorRegistrationDTO> getToday();
-
     List<VisitorRegistrationDTO> getByStatus(String status);
-
     VisitorRegistrationDTO checkIn(Long id);
-
     VisitorRegistrationDTO checkOut(Long id);
-
+    VisitorRegistrationDTO checkInByAccessCode(String accessCode);
+    VisitorRegistrationDTO checkOutByAccessCode(String accessCode);
     VisitorRegistrationDTO getByAccessCode(String accessCode);
-
+    String getQrCode(Long id);
     List<VisitorDTO> getMyVisitors();
 }

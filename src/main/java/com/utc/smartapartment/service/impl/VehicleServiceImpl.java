@@ -1,5 +1,6 @@
 package com.utc.smartapartment.service.impl;
 
+import com.utc.smartapartment.Enum.NotificationType;
 import com.utc.smartapartment.Enum.VehicleStatus;
 import com.utc.smartapartment.Enum.VehicleType;
 import com.utc.smartapartment.dto.VehicleDTO;
@@ -11,6 +12,7 @@ import com.utc.smartapartment.exception.ResourceNotFoundException;
 import com.utc.smartapartment.mapper.VehicleMapper;
 import com.utc.smartapartment.repository.ResidentRepository;
 import com.utc.smartapartment.repository.VehicleRepository;
+import com.utc.smartapartment.service.iNotificationService;
 import com.utc.smartapartment.service.iUserService;
 import com.utc.smartapartment.service.iVehicleService;
 import lombok.AccessLevel;
@@ -37,6 +39,7 @@ public class VehicleServiceImpl implements iVehicleService {
     ResidentRepository residentRepository;
     VehicleMapper vehicleMapper;
     iUserService userService;
+    iNotificationService notificationService;
 
     @NonFinal
     @Value("${apartment.pricing.parking-fee.car:1200000}")
@@ -72,6 +75,18 @@ public class VehicleServiceImpl implements iVehicleService {
         vehicle.setRegisteredAt(LocalDateTime.now());
 
         Vehicle saved = vehicleRepository.save(vehicle);
+
+        try {
+            String residentName = resident.getFullName() != null ? resident.getFullName() : users.getFullName();
+            String aptCode = resident.getApartment() != null ? resident.getApartment().getApartmentCode() : "";
+            String title = "Đăng ký xe mới: " + saved.getLicensePlate();
+            String content = "Cư dân " + (residentName != null ? residentName : "trong tòa")
+                    + (aptCode.isEmpty() ? "" : " (Căn hộ " + aptCode + ")")
+                    + " vừa gửi yêu cầu đăng ký phương tiện " + saved.getLicensePlate()
+                    + " (" + (saved.getBrand() != null ? saved.getBrand() : "") + "). Vui lòng kiểm tra và xét duyệt.";
+            notificationService.sendToAdmins(title, content, NotificationType.VISITOR);
+        } catch (Exception ignored) {}
+
         return vehicleMapper.toDto(saved);
     }
 
@@ -93,6 +108,15 @@ public class VehicleServiceImpl implements iVehicleService {
         vehicle.setRegisteredAt(LocalDateTime.now());
 
         Vehicle saved = vehicleRepository.save(vehicle);
+
+        try {
+            if (resident.getUser() != null) {
+                String title = "Đăng ký xe thành công: " + saved.getLicensePlate();
+                String content = "Ban quản lý đã thêm phương tiện biển số " + saved.getLicensePlate() + " vào danh sách phương tiện của bạn.";
+                notificationService.sendToUser(resident.getUser().getId(), title, content, NotificationType.VISITOR);
+            }
+        } catch (Exception ignored) {}
+
         return vehicleMapper.toDto(saved);
     }
 
@@ -122,7 +146,7 @@ public class VehicleServiceImpl implements iVehicleService {
         return vehicleMapper.toDto(updated);
     }
 
-    @PreAuthorize("hasRole('RESIDENT')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT', 'SECURITY')")
     @Override
     @Transactional(readOnly = true)
     public VehicleDTO getById(Long id) {
@@ -130,11 +154,13 @@ public class VehicleServiceImpl implements iVehicleService {
         Vehicle vehicle = vehicleRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phương tiện có ID: " + id));
 
-        boolean isAdmin = currentUser.getRole().getName().equals("ADMIN");
+        String roleName = currentUser.getRole() != null ? currentUser.getRole().getName() : "";
+        boolean isStaff = "ADMIN".equalsIgnoreCase(roleName) || "ROLE_ADMIN".equalsIgnoreCase(roleName)
+                || "SECURITY".equalsIgnoreCase(roleName) || "ROLE_SECURITY".equalsIgnoreCase(roleName);
 
         boolean isOwner = vehicle.getResident().getUser() != null
                 && vehicle.getResident().getUser().getId().equals(currentUser.getId());
-        if (!isAdmin && !isOwner) {
+        if (!isStaff && !isOwner) {
             throw new org.springframework.security.access.AccessDeniedException("Bạn không có quyền xem thông tin phương tiện này");
         }
         return vehicleMapper.toDto(vehicle);
@@ -153,7 +179,7 @@ public class VehicleServiceImpl implements iVehicleService {
         return vehicles.stream().map(vehicleMapper::toDto).toList();
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT', 'SECURITY')")
     @Override
     @Transactional(readOnly = true)
     public List<VehicleDTO> getByApartmentId(Long apartmentId) {
@@ -161,7 +187,7 @@ public class VehicleServiceImpl implements iVehicleService {
         return list.stream().map(vehicleMapper::toDto).toList();
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SECURITY')")
     @Override
     @Transactional(readOnly = true)
     public Page<VehicleDTO> getAllVehicles(String keyword, VehicleType vehicleType, VehicleStatus  status, Long apartmentId, Pageable pageable) {
@@ -181,6 +207,19 @@ public class VehicleServiceImpl implements iVehicleService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phương tiện có ID: " + id));
         vehicle.setStatus(status);
         vehicleRepository.save(vehicle);
+
+        try {
+            if (vehicle.getResident() != null && vehicle.getResident().getUser() != null) {
+                Long userId = vehicle.getResident().getUser().getId();
+                String statusStr = status == VehicleStatus.ACTIVE ? "được phê duyệt thành công"
+                        : status == VehicleStatus.REJECTED ? "bị từ chối"
+                        : "chuyển sang trạng thái " + status.name();
+                String title = "Kết quả xét duyệt thẻ xe: " + vehicle.getLicensePlate();
+                String content = "Yêu cầu đăng ký phương tiện biển số " + vehicle.getLicensePlate()
+                        + " của bạn đã " + statusStr + ".";
+                notificationService.sendToUser(userId, title, content, NotificationType.VISITOR);
+            }
+        } catch (Exception ignored) {}
     }
 
     @PreAuthorize("hasRole('ADMIN')")

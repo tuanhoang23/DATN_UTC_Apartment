@@ -1,5 +1,6 @@
 package com.utc.smartapartment.service;
 
+import com.utc.smartapartment.Enum.ApartmentStatus;
 import com.utc.smartapartment.Enum.InvoiceStatus;
 import com.utc.smartapartment.dto.BatchInvoiceRequestDTO;
 import com.utc.smartapartment.dto.InvoiceDTO;
@@ -259,5 +260,54 @@ class InvoiceServiceTest {
         assertEquals(1, response.getSuccessCount());
         verify(apartmentRepository, times(1)).findByFloorBuildingId(5L);
         verify(apartmentRepository, never()).findAll();
+    }
+
+    @Test
+    @DisplayName("autoGenerateMonthlyInvoices: Tự động tạo cho căn có cư dân và bỏ qua căn AVAILABLE / đã có hóa đơn")
+    void autoGenerateMonthlyInvoices_ShouldSkipVacantAndDuplicates() {
+        Apartment occupiedApt = Apartment.builder()
+                .id(1L)
+                .apartmentCode("D3-202")
+                .area(BigDecimal.valueOf(80))
+                .status(ApartmentStatus.OWNER_OCCUPIED)
+                .build();
+        Apartment vacantApt = Apartment.builder()
+                .id(2L)
+                .apartmentCode("D3-203")
+                .area(BigDecimal.valueOf(70))
+                .status(ApartmentStatus.AVAILABLE)
+                .build();
+        Apartment alreadyBilledApt = Apartment.builder()
+                .id(3L)
+                .apartmentCode("D3-303")
+                .area(BigDecimal.valueOf(70))
+                .status(ApartmentStatus.RENTED)
+                .build();
+
+        LocalDate inputDate = LocalDate.of(2026, 12, 2);
+        LocalDate expectedNormalizedMonth = LocalDate.of(2026, 12, 1);
+
+        when(apartmentRepository.findAll()).thenReturn(List.of(occupiedApt, vacantApt, alreadyBilledApt));
+        when(invoiceRepository.findByApartmentIdAndBillingMonth(1L, expectedNormalizedMonth)).thenReturn(Optional.empty());
+        when(invoiceRepository.findByApartmentIdAndBillingMonth(3L, expectedNormalizedMonth))
+                .thenReturn(Optional.of(Invoice.builder().id(30L).invoiceCode("INV-202612-3").build()));
+        when(vehicleService.calculateMonthlyParkingFee(1L)).thenReturn(BigDecimal.valueOf(100000));
+        when(facilityBookingRepository.calculateTotalFacilityFeeByApartmentAndMonth(eq(1L), any(), any()))
+                .thenReturn(BigDecimal.ZERO);
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> {
+            Invoice inv = invocation.getArgument(0);
+            inv.setId(500L);
+            return inv;
+        });
+
+        BatchInvoiceResponseDTO response = invoiceService.autoGenerateMonthlyInvoices(inputDate);
+
+        assertNotNull(response);
+        assertEquals(expectedNormalizedMonth, response.getBillingMonth());
+        assertEquals(3, response.getTotalApartments());
+        assertEquals(1, response.getSuccessCount());
+        assertEquals(2, response.getSkippedCount());
+        assertEquals(0, response.getFailedCount());
+        verify(invoiceRepository, never()).findByApartmentIdAndBillingMonth(eq(2L), any());
     }
 }
